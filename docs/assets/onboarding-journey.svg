@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="780" viewBox="0 0 1200 780" role="img" aria-label="Church platform setup journey: eight steps from zero to live in about one to two hours">
+  <title>From zero to live in 8 simple steps</title>
+  <desc>Step 1 make your accounts, 2 set up the database, 3 put the site online, 4 add your web address, 5 turn on email, 6 claim owner access, 7 add the extras, 8 check and go live.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 2.5px; fill: #898781; }
+    .h1 { font-size: 38px; font-weight: 700; fill: #0b0b0b; }
+    .sub { font-size: 16px; fill: #52514e; }
+    .card { fill: #fcfcfb; stroke: rgba(11,11,11,0.10); stroke-width: 1; }
+    .num { font-size: 18px; font-weight: 700; fill: #0b0b0b; }
+    .card-title { font-size: 17px; font-weight: 700; fill: #0b0b0b; }
+    .card-desc { font-size: 13.5px; fill: #52514e; }
+    .chip { fill: #f0efec; }
+    .chip-text { font-size: 12px; font-weight: 600; fill: #52514e; }
+    .foot { font-size: 14px; fill: #52514e; }
+    .brand { font-size: 12px; fill: #898781; }
+    .icon { fill: none; stroke: #52514e; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .arrow { stroke: #a9a79f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+  </style>
+
+  <rect width="1200" height="780" fill="#f9f9f7"/>
+
+  <!-- Header -->
+  <text class="eyebrow" x="600" y="66" text-anchor="middle">CHURCH WEBSITE + CRM PLATFORM</text>
+  <text class="h1" x="600" y="112" text-anchor="middle">From zero to live in 8 simple steps</text>
+  <text class="sub" x="600" y="142" text-anchor="middle">Set up your church website and member tools in about 1–2 hours. No coding needed — just follow the guide.</text>
+
+  <!-- Row 1 connectors -->
+  <g class="arrow">
+    <line x1="306" y1="295" x2="322" y2="295"/><polyline points="317,289 324,295 317,301"/>
+    <line x1="590" y1="295" x2="606" y2="295"/><polyline points="601,289 608,295 601,301"/>
+    <line x1="874" y1="295" x2="890" y2="295"/><polyline points="885,289 892,295 885,301"/>
+    <!-- turn down from step 4 to step 5 -->
+    <line x1="1026" y1="418" x2="1026" y2="450"/><polyline points="1020,445 1026,452 1032,445"/>
+  </g>
+  <!-- Row 2 connectors (pointing left) -->
+  <g class="arrow">
+    <line x1="894" y1="583" x2="878" y2="583"/><polyline points="883,577 876,583 883,589"/>
+    <line x1="610" y1="583" x2="594" y2="583"/><polyline points="599,577 592,583 599,589"/>
+    <line x1="326" y1="583" x2="310" y2="583"/><polyline points="315,577 308,583 315,589"/>
+  </g>
+
+  <!-- ===== Step 1: Make your accounts (blue) ===== -->
+  <g>
+    <rect class="card" x="48" y="180" width="252" height="230" rx="16"/>
+    <rect x="70" y="202" width="34" height="6" rx="3" fill="#2a78d6"/>
+    <circle cx="88" cy="246" r="19" fill="#fcfcfb" stroke="#2a78d6" stroke-width="3"/>
+    <text class="num" x="88" y="252" text-anchor="middle">1</text>
+    <g class="icon" transform="translate(238,222)">
+      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+      <circle cx="12" cy="7" r="4"/>
+    </g>
+    <text class="card-title" x="70" y="296">Make your accounts</text>
+    <text class="card-desc" x="70" y="322">Sign up for the free services<tspan x="70" dy="19">you need. Use one church</tspan><tspan x="70" dy="19">email for all of them.</tspan></text>
+    <rect class="chip" x="70" y="372" width="132" height="24" rx="12"/>
+    <text class="chip-text" x="82" y="388">~15 min · Sign-ups</text>
+  </g>
+
+  <!-- ===== Step 2: Set up the database (aqua) ===== -->
+  <g>
+    <rect class="card" x="332" y="180" width="252" height="230" rx="16"/>
+    <rect x="354" y="202" width="34" height="6" rx="3" fill="#1baf7a"/>
+    <circle cx="372" cy="246" r="19" fill="#fcfcfb" stroke="#1baf7a" stroke-width="3"/>
+    <text class="num" x="372" y="252" text-anchor="middle">2</text>
+    <g class="icon" transform="translate(522,222)">
+      <ellipse cx="12" cy="5" rx="9" ry="3"/>
+      <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
+      <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+    </g>
+    <text class="card-title" x="354" y="296">Set up the database</text>
+    <text class="card-desc" x="354" y="322">Create your Supabase project<tspan x="354" dy="19">— the safe home where all</tspan><tspan x="354" dy="19">your church info lives.</tspan></text>
+    <rect class="chip" x="354" y="372" width="132" height="24" rx="12"/>
+    <text class="chip-text" x="366" y="388">~20 min · Supabase</text>
+  </g>
+
+  <!-- ===== Step 3: Put the site online (yellow) ===== -->
+  <g>
+    <rect class="card" x="616" y="180" width="252" height="230" rx="16"/>
+    <rect x="638" y="202" width="34" height="6" rx="3" fill="#eda100"/>
+    <circle cx="656" cy="246" r="19" fill="#fcfcfb" stroke="#eda100" stroke-width="3"/>
+    <text class="num" x="656" y="252" text-anchor="middle">3</text>
+    <g class="icon" transform="translate(806,222)">
+      <polyline points="16 16 12 12 8 16"/>
+      <line x1="12" y1="12" x2="12" y2="21"/>
+      <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
+    </g>
+    <text class="card-title" x="638" y="296">Put the site online</text>
+    <text class="card-desc" x="638" y="322">Connect the code to Vercel,<tspan x="638" dy="19">paste your keys, and click</tspan><tspan x="638" dy="19">Deploy. You are on the web!</tspan></text>
+    <rect class="chip" x="638" y="372" width="120" height="24" rx="12"/>
+    <text class="chip-text" x="650" y="388">~15 min · Vercel</text>
+  </g>
+
+  <!-- ===== Step 4: Add your web address (green) ===== -->
+  <g>
+    <rect class="card" x="900" y="180" width="252" height="230" rx="16"/>
+    <rect x="922" y="202" width="34" height="6" rx="3" fill="#008300"/>
+    <circle cx="940" cy="246" r="19" fill="#fcfcfb" stroke="#008300" stroke-width="3"/>
+    <text class="num" x="940" y="252" text-anchor="middle">4</text>
+    <g class="icon" transform="translate(1090,222)">
+      <circle cx="12" cy="12" r="10"/>
+      <line x1="2" y1="12" x2="22" y2="12"/>
+      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+    </g>
+    <text class="card-title" x="922" y="296">Add your web address</text>
+    <text class="card-desc" x="922" y="322">Point your address (like<tspan x="922" dy="19">mychurch.org) at the new site</tspan><tspan x="922" dy="19">— or keep your old site too.</tspan></text>
+    <rect class="chip" x="922" y="372" width="140" height="24" rx="12"/>
+    <text class="chip-text" x="934" y="388">~10 min · Your domain</text>
+  </g>
+
+  <!-- ===== Step 5: Turn on email (violet) ===== -->
+  <g>
+    <rect class="card" x="900" y="468" width="252" height="230" rx="16"/>
+    <rect x="922" y="490" width="34" height="6" rx="3" fill="#4a3aa7"/>
+    <circle cx="940" cy="534" r="19" fill="#fcfcfb" stroke="#4a3aa7" stroke-width="3"/>
+    <text class="num" x="940" y="540" text-anchor="middle">5</text>
+    <g class="icon" transform="translate(1090,510)">
+      <rect x="2" y="4" width="20" height="16" rx="2"/>
+      <polyline points="22,6 12,13 2,6"/>
+    </g>
+    <text class="card-title" x="922" y="584">Turn on email</text>
+    <text class="card-desc" x="922" y="610">Connect Resend so sign-up,<tspan x="922" dy="19">password, and newsletter</tspan><tspan x="922" dy="19">emails can go out.</tspan></text>
+    <rect class="chip" x="922" y="660" width="124" height="24" rx="12"/>
+    <text class="chip-text" x="934" y="676">~15 min · Resend</text>
+  </g>
+
+  <!-- ===== Step 6: Claim owner access (red) ===== -->
+  <g>
+    <rect class="card" x="616" y="468" width="252" height="230" rx="16"/>
+    <rect x="638" y="490" width="34" height="6" rx="3" fill="#e34948"/>
+    <circle cx="656" cy="534" r="19" fill="#fcfcfb" stroke="#e34948" stroke-width="3"/>
+    <text class="num" x="656" y="540" text-anchor="middle">6</text>
+    <g class="icon" transform="translate(806,510)">
+      <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+    </g>
+    <text class="card-title" x="638" y="584">Claim owner access</text>
+    <text class="card-desc" x="638" y="610">Sign up on your new site, click<tspan x="638" dy="19">one button, and fill in your</tspan><tspan x="638" dy="19">church info. You own it now.</tspan></text>
+    <rect class="chip" x="638" y="660" width="140" height="24" rx="12"/>
+    <text class="chip-text" x="650" y="676">~10 min · Your new site</text>
+  </g>
+
+  <!-- ===== Step 7: Add the extras (magenta) ===== -->
+  <g>
+    <rect class="card" x="332" y="468" width="252" height="230" rx="16"/>
+    <rect x="354" y="490" width="34" height="6" rx="3" fill="#e87ba4"/>
+    <circle cx="372" cy="534" r="19" fill="#fcfcfb" stroke="#e87ba4" stroke-width="3"/>
+    <text class="num" x="372" y="540" text-anchor="middle">7</text>
+    <g class="icon" transform="translate(522,510)">
+      <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
+      <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
+      <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+      <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
+    </g>
+    <text class="card-title" x="354" y="584">Add the extras</text>
+    <text class="card-desc" x="354" y="610">Optional: online giving, text<tspan x="354" dy="19">messages, an AI helper, and</tspan><tspan x="354" dy="19">sermon auto-import.</tspan></text>
+    <rect class="chip" x="354" y="660" width="128" height="24" rx="12"/>
+    <text class="chip-text" x="366" y="676">~15 min · Optional</text>
+  </g>
+
+  <!-- ===== Step 8: Check and go live (orange) ===== -->
+  <g>
+    <rect class="card" x="48" y="468" width="252" height="230" rx="16"/>
+    <rect x="70" y="490" width="34" height="6" rx="3" fill="#eb6834"/>
+    <circle cx="88" cy="534" r="19" fill="#fcfcfb" stroke="#eb6834" stroke-width="3"/>
+    <text class="num" x="88" y="540" text-anchor="middle">8</text>
+    <g class="icon" transform="translate(238,510)">
+      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+      <polyline points="22 4 12 14.01 9 11.01"/>
+    </g>
+    <text class="card-title" x="70" y="584">Check and go live!</text>
+    <text class="card-desc" x="70" y="610">Walk the go-live checklist,<tspan x="70" dy="19">invite your staff, and</tspan><tspan x="70" dy="19">celebrate — you are live!</tspan></text>
+    <rect class="chip" x="70" y="660" width="130" height="24" rx="12"/>
+    <text class="chip-text" x="82" y="676">~10 min · Checklist</text>
+  </g>
+
+  <!-- Footer -->
+  <text class="foot" x="600" y="740" text-anchor="middle">Total time: about 1–2 hours. You can stop after any step and come back later. Nothing is lost.</text>
+  <text class="brand" x="1152" y="766" text-anchor="end">Church Platform</text>
+</svg>

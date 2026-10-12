@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.upsert_contact_from_source(text, text, text, text, text, public.contact_type, text, uuid) FROM anon, authenticated, public;

@@ -1,0 +1,46 @@
+# Repo-wide quality gate: every push/PR must install, typecheck, lint, and
+# produce a production build. The build succeeds without env vars (real deploys
+# set VITE_SUPABASE_* at build time on Vercel), so this runs on a bare runner.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      # Third-party actions are pinned to an immutable commit SHA: a tag like
+      # `v4` is mutable, so whoever controls the action repo could change what
+      # runs here. Bump deliberately; the trailing comment tracks the version.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        # The SSR + Nitro build now needs more than Node's ~2 GB default heap
+        # on a 7 GB runner (Vercel sizes the heap to its 8 GB builders itself).
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build

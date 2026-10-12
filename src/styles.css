@@ -1,0 +1,245 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-body: "Source Sans 3", system-ui, sans-serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-gold: var(--gold);
+  --color-gold-foreground: var(--gold-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --shadow-warm: 0 10px 40px -15px oklch(0.25 0.05 250 / 0.25);
+  --shadow-elevated: 0 20px 60px -20px oklch(0.25 0.05 250 / 0.35);
+
+  --gradient-hero: linear-gradient(135deg, oklch(0.25 0.06 252) 0%, oklch(0.18 0.05 255) 100%);
+  --gradient-gold: linear-gradient(135deg, oklch(0.78 0.13 80) 0%, oklch(0.68 0.15 70) 100%);
+}
+
+:root {
+  --radius: 0.5rem;
+
+  /* Cream/ivory background, warm */
+  --background: oklch(0.985 0.008 85);
+  --foreground: oklch(0.22 0.04 252);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.22 0.04 252);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.22 0.04 252);
+
+  /* Navy primary */
+  --primary: oklch(0.28 0.07 252);
+  --primary-foreground: oklch(0.98 0.01 85);
+
+  --secondary: oklch(0.94 0.02 85);
+  --secondary-foreground: oklch(0.28 0.07 252);
+
+  --muted: oklch(0.95 0.015 85);
+  /* Darkened from 0.45 → 0.38 to reach ≥4.5:1 contrast on cream background */
+  --muted-foreground: oklch(0.38 0.03 252);
+
+  --accent: oklch(0.92 0.04 80);
+  --accent-foreground: oklch(0.28 0.07 252);
+
+  /* Gold — darkened from 0.74 → 0.55 so it passes contrast as text on white/cream */
+  --gold: oklch(0.55 0.14 70);
+  --gold-foreground: oklch(0.98 0.01 85);
+
+  --destructive: oklch(0.55 0.22 27);
+  --destructive-foreground: oklch(0.98 0.01 85);
+
+  --border: oklch(0.88 0.02 80);
+  --input: oklch(0.9 0.015 80);
+  --ring: oklch(0.74 0.13 78);
+
+  --sidebar: oklch(0.28 0.07 252);
+  --sidebar-foreground: oklch(0.96 0.015 85);
+  --sidebar-primary: oklch(0.74 0.13 78);
+  --sidebar-primary-foreground: oklch(0.22 0.04 252);
+  --sidebar-accent: oklch(0.34 0.06 252);
+  --sidebar-accent-foreground: oklch(0.96 0.015 85);
+  --sidebar-border: oklch(0.34 0.06 252);
+  --sidebar-ring: oklch(0.74 0.13 78);
+
+  /* Master calendar event type colors */
+  --cal-service: oklch(0.55 0.18 28);
+  --cal-event: oklch(0.55 0.15 252);
+  --cal-ministry: oklch(0.55 0.13 160);
+  --cal-mission: oklch(0.55 0.16 200);
+  --cal-sunday-school: oklch(0.55 0.14 300);
+  --cal-volunteer: oklch(0.6 0.15 80);
+  --cal-reservation: oklch(0.45 0.05 252);
+  --cal-rental-request: oklch(0.7 0.15 60);
+}
+
+.dark {
+  --background: oklch(0.18 0.04 252);
+  --foreground: oklch(0.96 0.015 85);
+  --card: oklch(0.22 0.05 252);
+  --card-foreground: oklch(0.96 0.015 85);
+  --popover: oklch(0.22 0.05 252);
+  --popover-foreground: oklch(0.96 0.015 85);
+  --primary: oklch(0.74 0.13 78);
+  --primary-foreground: oklch(0.18 0.04 252);
+  --secondary: oklch(0.28 0.05 252);
+  --secondary-foreground: oklch(0.96 0.015 85);
+  --muted: oklch(0.28 0.05 252);
+  --muted-foreground: oklch(0.7 0.03 85);
+  --accent: oklch(0.32 0.06 252);
+  --accent-foreground: oklch(0.96 0.015 85);
+  --gold: oklch(0.78 0.13 78);
+  --gold-foreground: oklch(0.18 0.04 252);
+  --destructive: oklch(0.65 0.2 25);
+  --destructive-foreground: oklch(0.98 0.01 85);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.74 0.13 78);
+  --sidebar: oklch(0.22 0.05 252);
+  --sidebar-foreground: oklch(0.96 0.015 85);
+  --sidebar-primary: oklch(0.74 0.13 78);
+  --sidebar-primary-foreground: oklch(0.18 0.04 252);
+  --sidebar-accent: oklch(0.28 0.05 252);
+  --sidebar-accent-foreground: oklch(0.96 0.015 85);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.74 0.13 78);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-body);
+    font-feature-settings: "ss01", "cv11";
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+}
+
+/* Check-in label printing */
+.checkin-print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: 3.5in 1.1in;
+    margin: 0;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  .checkin-print-root,
+  .checkin-print-root * {
+    visibility: visible !important;
+  }
+  .checkin-print-root {
+    display: block !important;
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+  .checkin-label {
+    width: 3.5in;
+    height: 1.1in;
+    padding: 0.05in 0.1in;
+    page-break-after: always;
+    box-sizing: border-box;
+    color: #000;
+    background: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+  .cl-church {
+    font-size: 7pt;
+    text-align: center;
+  }
+  .cl-name {
+    font-size: 22pt;
+    font-weight: 800;
+    text-align: center;
+    line-height: 1;
+  }
+  .cl-room {
+    font-size: 9pt;
+    text-align: center;
+  }
+  .cl-date {
+    font-size: 7pt;
+    text-align: center;
+  }
+  .cl-allergy {
+    background: #000;
+    color: #fff;
+    font-weight: 700;
+    font-size: 8pt;
+    text-align: center;
+    padding: 1pt 2pt;
+  }
+  .cl-code {
+    font-family: "Courier New", monospace;
+    font-size: 24pt;
+    font-weight: 800;
+    text-align: center;
+    letter-spacing: 0.1em;
+  }
+  .cl-time {
+    font-size: 6pt;
+    text-align: center;
+    color: #555;
+  }
+  .cl-ticket-header {
+    font-size: 8pt;
+    text-align: center;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    border-bottom: 1px solid #000;
+    padding-bottom: 1pt;
+  }
+}

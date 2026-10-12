@@ -1,0 +1,16 @@
+# Normalize line endings. Without this, a Windows checkout (core.autocrlf=true)
+# gets CRLF while Prettier expects LF, and `npm run lint` reports tens of
+# thousands of phantom "Delete `␍`" errors that do not appear in CI.
+* text=auto eol=lf
+
+# Binary assets must never be touched.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
+*.mp3 binary
+*.mp4 binary

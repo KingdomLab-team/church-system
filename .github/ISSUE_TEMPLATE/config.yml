@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Help running or customizing the platform
+    url: https://kingdomlab.io/community
+    about: This project is free and community-maintained, with no support desk. The Kingdom Lab community is where people learn to run and customize it with AI.
+  - name: Security problem
+    url: https://github.com/kingdom-lab/church-platform/blob/main/SECURITY.md # TODO(kingdom-lab): confirm repo URL
+    about: Please report security issues privately, not as a public issue.

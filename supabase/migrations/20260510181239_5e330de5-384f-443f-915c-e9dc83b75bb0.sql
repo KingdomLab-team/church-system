@@ -1,0 +1,1 @@
+UPDATE public.sermons SET title = REPLACE(title, 'HUMC', 'HMC') WHERE title LIKE '%HUMC%';

@@ -1,0 +1,27 @@
+# Supabase project settings that the template manages for every church.
+#
+# `npx supabase config push` applies ONLY the properties declared here to the
+# linked project and leaves everything else as the dashboard has it. The
+# `env(...)` values are read from the `.env` at the repo root, so nothing
+# church-specific or secret lives in this file. Preview with
+# `npx supabase config diff` first; if the output still shows a literal
+# `env(...)`, that variable is missing from `.env` and the push must wait.
+#
+# `project_id` is intentionally blank: `supabase link --project-ref <ref>`
+# records the church's project locally without editing this file.
+project_id = ""
+
+[auth]
+# Where Supabase sends people after a confirmation, reset, or invite link.
+# Without this it defaults to http://localhost:3000 and every auth email
+# strands the person on a dead page.
+site_url = "env(PUBLIC_SITE_URL)"
+additional_redirect_urls = ["env(SUPABASE_AUTH_REDIRECT_URLS)"]
+
+[auth.hook.send_email]
+# Route sign-up, password-reset, and invite emails through this app so they
+# use the church's templates and Resend. The secret must be the same
+# `v1,whsec_...` value the deploy holds in SUPABASE_AUTH_HOOK_SECRET.
+enabled = true
+uri = "env(SUPABASE_AUTH_HOOK_URL)"
+secrets = "env(SUPABASE_AUTH_HOOK_SECRET)"

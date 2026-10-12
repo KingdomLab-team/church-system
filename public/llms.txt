@@ -1,0 +1,28 @@
+# Our Church
+
+> A warm, welcoming community of faith. Join us for Sunday worship — everyone is welcome.
+
+We are a community of faith offering worship, discipleship, missions, and care
+for our neighbors. (Edit this file per deploy to describe your church.)
+
+## Pages
+
+- [Home](/): Welcome, service times, and current happenings.
+- [About](/about): Our history, mission, leadership, trustees, and staff.
+- [Visit](/visit): What to expect, location, and service times.
+- [Sermons](/sermons): Sermon archive — watch and listen online.
+- [Events](/events): Upcoming church events and gatherings.
+- [Retreats](/retreats): Upcoming and past retreats.
+- [Ministries](/ministries): Ministries and small groups.
+- [Sunday School](/sunday-school): Sunday school classes for all ages.
+- [Missions](/missions): Local and global mission work.
+- [Serve](/serve): Volunteer and serving opportunities.
+- [Give](/give): Online giving and stewardship.
+- [Facilities](/facilities): Facility rental and calendar.
+- [Requests](/requests): Prayer and assistance requests.
+- [Contact](/contact): Get in touch with the church office.
+
+## Optional
+
+- [Privacy](/privacy): Privacy policy.
+- [Terms](/terms): Terms of use.

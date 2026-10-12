@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in the platform itself is broken.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. If this might be a security problem, please stop and read SECURITY.md instead of filing it here.
+  - type: input
+    id: version
+    attributes:
+      label: Template version
+      description: From Admin → Settings → Ownership, or https://your-site/api/version
+      placeholder: "2.0.0 (build abc1234)"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you see, what did you expect? Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to Admin → ...
+        2. Click ...
+        3. See ...
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options:
+        - Public website
+        - Admin
+        - Church app (/app)
+        - Check-in kiosk
+        - Email or SMS
+        - Giving
+        - Setup or deployment
+        - Docs
+        - Something else
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Anything red in Admin → Settings → Diagnostics?
+      description: Paste the lines that are not green, if any.
