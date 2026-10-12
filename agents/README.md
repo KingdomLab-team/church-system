@@ -23,13 +23,11 @@ plain markdown.
 
 ## Links these docs refer to
 
-<!-- TODO(kingdom-lab): replace the repo placeholders below with the real links -->
-
-| What                                                               | Link                                                  |
-| ------------------------------------------------------------------ | ----------------------------------------------------- |
-| Source and docs                                                    | https://github.com/kingdom-lab/church-platform        |
-| Report a bug                                                       | https://github.com/kingdom-lab/church-platform/issues |
-| Kingdom Lab community (learning to run and customize this with AI) | https://kingdomlab.io/community                       |
+| What                                                               | Link                                                    |
+| ------------------------------------------------------------------ | ------------------------------------------------------- |
+| Source and docs                                                    | https://github.com/KingdomLab-team/church-system        |
+| Report a bug                                                       | https://github.com/KingdomLab-team/church-system/issues |
+| Kingdom Lab community (learning to run and customize this with AI) | https://kingdomlab.io/community                         |
 
 The community is optional. Nothing in the platform depends on it, and there
 is no support desk behind the project; it is free and community-maintained.

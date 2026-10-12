@@ -97,7 +97,7 @@ Improvements land in the template; each church's copy pulls them. Every copy
 needs a git remote named `upstream` pointing at the template:
 
 ```bash
-git remote add upstream https://github.com/kingdom-lab/church-platform.git   # or your fork
+git remote add upstream https://github.com/KingdomLab-team/church-system.git   # or your fork
 npm run update:check                      # how far behind, which migrations are new
 npm run update:check -- --url https://gracecommunity.org   # also read the live /api/version
 npm run update:check -- --strict          # exit 1 when behind, for a loop over all churches

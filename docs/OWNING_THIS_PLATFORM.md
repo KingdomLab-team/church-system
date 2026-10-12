@@ -115,7 +115,7 @@ Stripe account; it never passes through anyone else.
    and [`security-auth-model.md`](security-auth-model.md). The code is
    ordinary TypeScript and PostgreSQL, with no proprietary framework.
 7. **Think the platform itself is broken?** Open an issue at
-   https://github.com/kingdom-lab/church-platform/issues <!-- TODO(kingdom-lab): confirm repo URL -->.
+   https://github.com/KingdomLab-team/church-system/issues.
    This project is free and community-maintained; there is no support desk.
    If you want to get good at running and customizing it yourself with AI,
    that is what the Kingdom Lab community is for (optional):

@@ -6,13 +6,11 @@
 // that card for good (Admin → the card's "Hide" button, stored in
 // `app_settings` as `community.card_hidden`). The card is informational: nothing
 // in the platform depends on any of these links.
-//
-// TODO(kingdom-lab): replace the placeholder repo URLs with the real ones.
 
 export const community = {
   projectName: "Church Platform",
-  docsUrl: "https://github.com/kingdom-lab/church-platform#readme",
-  issuesUrl: "https://github.com/kingdom-lab/church-platform/issues",
+  docsUrl: "https://github.com/KingdomLab-team/church-system#readme",
+  issuesUrl: "https://github.com/KingdomLab-team/church-system/issues",
   communityName: "Kingdom Lab community",
   communityUrl: "https://kingdomlab.io/community",
 } as const;

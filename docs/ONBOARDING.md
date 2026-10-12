@@ -737,7 +737,7 @@ and what you see on the screen. Then:
 - **Ask your AI assistant** with the project open. Paste in the step and what
   you see; it has the same docs you do and can usually sort it out.
 - **Think it's a bug in the platform?** Open an issue on GitHub:
-  https://github.com/kingdom-lab/church-platform/issues <!-- TODO(kingdom-lab): confirm repo URL -->
+  https://github.com/KingdomLab-team/church-system/issues
 - **Want to get good at running this yourself?** This project is free and
   there is no support desk behind it. The Kingdom Lab community is where we
   teach churches and the people who help them to run, customize, and get

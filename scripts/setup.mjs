@@ -342,7 +342,7 @@ const STEPS = [
       }
       const origin = run("git", ["remote", "get-url", "origin"]).stdout.trim();
       if (!origin) log.warn("No GitHub remote yet. Fine for now; see the close-out list.");
-      else if (/kingdom-lab\/church-platform/.test(origin)) {
+      else if (/kingdomlab-team\/church-system(\.git)?$/i.test(origin)) {
         log.warn(
           "origin points at the template itself, not the church's own copy. Fork it (or use " +
             "the template) on GitHub and point origin there before connecting Vercel to Git.",

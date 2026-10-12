@@ -25,7 +25,7 @@ npm run update:check -- --strict                          # exit 1 when behind (
 It needs a remote named `upstream` that points at the template repository:
 
 ```
-git remote add upstream https://github.com/kingdom-lab/church-platform.git
+git remote add upstream https://github.com/KingdomLab-team/church-system.git
 ```
 
 ## The update procedure

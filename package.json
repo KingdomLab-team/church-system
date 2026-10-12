@@ -6,11 +6,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/kingdom-lab/church-platform.git"
+    "url": "https://github.com/KingdomLab-team/church-system.git"
   },
-  "homepage": "https://github.com/kingdom-lab/church-platform#readme",
+  "homepage": "https://github.com/KingdomLab-team/church-system#readme",
   "bugs": {
-    "url": "https://github.com/kingdom-lab/church-platform/issues"
+    "url": "https://github.com/KingdomLab-team/church-system/issues"
   },
   "engines": {
     "node": ">=20.19"

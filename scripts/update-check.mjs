@@ -6,7 +6,7 @@
 //   npm run update:check -- --strict     # exit 1 when behind (for CI)
 //
 // Needs a git remote named `upstream` pointing at the template repository:
-//   git remote add upstream https://github.com/kingdom-lab/church-platform.git  # TODO(kingdom-lab): confirm repo URL
+//   git remote add upstream https://github.com/KingdomLab-team/church-system.git
 // See docs/UPDATING.md for the full update procedure.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -76,7 +76,7 @@ try {
 }
 if (!upstreamUrl) {
   log.warn("No `upstream` git remote. Add the template repository to compare against it:");
-  console.log("    git remote add upstream https://github.com/kingdom-lab/church-platform.git");
+  console.log("    git remote add upstream https://github.com/KingdomLab-team/church-system.git");
 } else {
   try {
     execFileSync("git", ["fetch", "upstream", branch, "--quiet"], { cwd: ROOT, stdio: "ignore" });

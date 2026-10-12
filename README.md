@@ -1,6 +1,6 @@
 # Church Platform
 
-<!-- TODO(kingdom-lab): confirm the public product name and repo URL -->
+<!-- TODO(kingdom-lab): confirm the public product name -->
 
 A free, open-source (MIT) platform for churches: a public website, a church
 management system (people, giving, check-in, groups, events, sermons,
@@ -22,8 +22,6 @@ nobody can switch it off or raise the price.
 - Anyone who wants to see how a full church platform is put together.
 
 ## Start here: set it up
-
-<!-- TODO(kingdom-lab): confirm repo URL; the Deploy button below clones it -->
 
 > [!IMPORTANT]
 > **Use an AI assistant that can run commands on your computer.** These work:
@@ -63,7 +61,7 @@ Pick one:
 - **Simplest:** on this project's GitHub page click **Use this template**
   (or **Fork**; a free GitHub account), then open your copy in your assistant.
 - **Fewest accounts:** click
-  [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fkingdom-lab%2Fchurch-platform&project-name=my-church&repository-name=my-church-platform&products=%5B%7B%22type%22%3A%22integration%22%2C%22protocol%22%3A%22storage%22%2C%22productSlug%22%3A%22supabase%22%2C%22integrationSlug%22%3A%22supabase%22%7D%5D).
+  [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FKingdomLab-team%2Fchurch-system&project-name=my-church&repository-name=my-church-platform&products=%5B%7B%22type%22%3A%22integration%22%2C%22protocol%22%3A%22storage%22%2C%22productSlug%22%3A%22supabase%22%2C%22integrationSlug%22%3A%22supabase%22%7D%5D).
   Vercel copies the project into your GitHub, creates the Supabase database
   for you, and puts a first version online, all in the browser. Then open the
   new GitHub repo in your assistant and tell it the Vercel project name.
