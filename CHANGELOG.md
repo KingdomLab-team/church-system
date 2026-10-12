@@ -7,6 +7,15 @@ Admin → Settings → Ownership and at `/api/version`.
 
 ## Unreleased
 
+### New home
+
+- The template now lives at
+  **https://github.com/KingdomLab-team/church-system**. If your copy has an
+  `upstream` remote pointing at the old placeholder address, update it:
+  `git remote set-url upstream https://github.com/KingdomLab-team/church-system.git`.
+  The docs, the update check, the community card and the Deploy with Vercel
+  button all point at the new address.
+
 ### Setup is now one command
 
 - **`npm run setup`** (`scripts/setup.mjs`) does every predictable step of a

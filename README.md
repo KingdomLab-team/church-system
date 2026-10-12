@@ -99,7 +99,8 @@ left off. `npm run setup -- status` shows the checklist. The details are in
 - Integrations (per-church, stored in the DB, not env): Stripe (giving),
   Resend (email), Twilio (SMS), YouTube (sermons), an OpenAI-compatible LLM
   (AI assistant + sermon notes), Web Push (`web-push`, VAPID keys generated
-  in-app)
+  in-app), Planning Center (one-click migration at **Admin → Import**, using
+  a Personal Access Token)
 
 ## The church app (`/app`)
 
@@ -158,16 +159,20 @@ table, so they travel with a database dump at handoff.
 ## Scripts
 
 ```bash
-npm run dev         # Vite dev server (port 8080)
-npm run build       # production build → .vercel/output (regenerates routeTree.gen.ts)
-npm run preview     # preview the production build
-npm run typecheck   # tsc --noEmit
-npm run lint        # eslint
-npm test            # vitest (recurrence, webhook signatures, validation, app manifest,
-                    #         install detection, push, groups, check-in, giving)
-npm run format      # prettier --write .
-npm run db:verify   # apply every migration + run supabase/tests/*.sql on a throwaway DB
-npm run db:types    # same, then regenerate src/integrations/supabase/types.ts
+npm run setup        # stand up a new install (resumable; `npm run setup -- status`)
+npm run dev          # Vite dev server (port 8080)
+npm run build        # production build → .vercel/output (regenerates routeTree.gen.ts,
+                     #   adds the Vercel cron schedule)
+npm run preview      # preview the production build
+npm run typecheck    # tsc --noEmit
+npm run lint         # eslint
+npm test             # vitest (recurrence, webhook signatures, validation, app manifest,
+                     #   install detection, push, groups, check-in, giving, setup)
+npm run format       # prettier --write .
+npm run db:verify    # apply every migration + run supabase/tests/*.sql on a throwaway DB
+npm run db:types     # same, then regenerate src/integrations/supabase/types.ts
+npm run update:check # compare this copy with the upstream template (docs/UPDATING.md)
+npm run backup       # encrypted backup of the database and storage (docs/BACKUPS.md)
 ```
 
 ## Documentation
@@ -176,6 +181,7 @@ npm run db:types    # same, then regenerate src/integrations/supabase/types.ts
 - [`docs/HANDOFF.md`](docs/HANDOFF.md): handing an installation to the church (ownership, secret rotation, hosting).
 - [`docs/DEMO_DATA.md`](docs/DEMO_DATA.md): the fictional demo church in `supabase/seed.demo.sql`, how to load and reset it, and why it can never run on a real instance.
 - [`docs/BACKUPS.md`](docs/BACKUPS.md): encrypted backups with `npm run backup`, scheduling and restore drills.
+- [`CHANGELOG.md`](CHANGELOG.md): what changed in each release. Read it before you update.
 
 **If you are the church that owns this install, start at
 [`docs/OWNING_THIS_PLATFORM.md`](docs/OWNING_THIS_PLATFORM.md).** It is the
@@ -200,7 +206,7 @@ Docs live in [`docs/`](docs/):
 | [`docs/BANK_TRANSFER_AND_ATTENDANCE.md`](docs/BANK_TRANSFER_AND_ATTENDANCE.md)     | Bank transfer (ACH) giving, and the Sunday headcount       |
 | [`docs/BACKGROUND_CHECKS.md`](docs/BACKGROUND_CHECKS.md)                           | Tracking, ordering and enforcing background checks (staff) |
 | [`docs/GROUP_LEADERS.md`](docs/GROUP_LEADERS.md)                                   | Running a group: notices, calendar, RSVPs (for leaders)    |
-| [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md)                           | What is not proven yet — read before taking real money     |
+| [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md)                           | What is not proven yet: read before taking real money      |
 | [`docs/SHIP_READINESS.md`](docs/SHIP_READINESS.md)                                 | Ship-readiness audit findings and severities               |
 | [`docs/APP_BACKLOG.md`](docs/APP_BACKLOG.md)                                       | Deliberately deferred work                                 |
 | [`docs/security-auth-model.md`](docs/security-auth-model.md)                       | Roles, RLS, secrets, the intended auth model               |
@@ -222,12 +228,14 @@ applies every migration to a throwaway database and runs them (see
 
 ```
 src/
-  routes/            file-based routes (public site, /admin, /app, API handlers)
+  routes/            file-based routes (public site, /admin, /app, API handlers);
+                     routes/custom/ is the church's own, like src/custom/
   components/        UI (site/, admin/, app/, checkin/, ui/ = shadcn)
   sw/                hand-written service worker (served at /sw.js with the build id)
   hooks/             useAuth, useChurchSettings, useFeatures, …
   lib/               seo.ts, theme.ts, church-settings.ts, features.ts, …
-  config/            church.config.ts (per-church branding/features)
+  config/            church.config.ts (per-church branding/features), community.ts
+  custom/            this church's extension seam; template updates never touch it
   utils/             server functions (createServerFn) + helpers
   integrations/      supabase clients (browser + server) + auth middleware
 supabase/
@@ -236,7 +244,11 @@ supabase/
   seed.sql           starter content (neutral defaults)
   seed.demo.sql      fictional demo church (manual, refuses real instances; docs/DEMO_DATA.md)
 churches/            example definition JSON (provisioning input format)
-scripts/             provision-church.mjs, verify-db.mjs (+ db/supabase-shim.sql)
+scripts/             setup.mjs (npm run setup), update-check.mjs, backup.mjs,
+                     provision-church.mjs, verify-db.mjs (+ db/supabase-shim.sql)
+agents/              instructions written for AI assistants (setup runbook, customizing)
+docs/                guides for churches, staff, agencies and contributors
+.claude/skills/      Claude Code's /setup and /update commands
 ```
 
 ## Keep going
@@ -256,5 +268,6 @@ https://kingdomlab.io/community
 - Found a security problem? Please read [`SECURITY.md`](SECURITY.md) and
   report it privately rather than in a public issue.
 - This project is free and community-maintained. There is no support desk.
+  The source lives at https://github.com/KingdomLab-team/church-system.
 - Released under the [MIT License](LICENSE). Copyright Kingdom Lab and
-  Mustard Seed Business Solutions.
+  Mustard Seed Business Solutions (Reliant Business Group LLC).
