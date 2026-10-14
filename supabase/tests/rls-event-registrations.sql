@@ -175,17 +175,31 @@ SELECT pg_temp.check('a member sees no promo codes — the scholarship code stay
 SELECT pg_temp.denied('a member cannot read holds at all',
   'SELECT * FROM public.event_registration_holds');
 
--- Self-cancel works…
+-- SEC-04. A registrant has no direct UPDATE on their own registration, not even
+-- to cancel it. The old policy matched the row and left every column writable,
+-- which meant "let me cancel" also meant "let me mark myself paid". Cancelling
+-- runs through the cancelMyRegistration server function instead, which honours
+-- allow_self_cancel and records who cancelled.
+--
+-- authenticated keeps the table-level UPDATE grant for staff, so a blocked
+-- UPDATE affects 0 rows rather than raising. Assert the effect.
 UPDATE public.event_registrations SET status = 'cancelled'
   WHERE id = '00000000-0000-0000-0000-00000000ee01';
-SELECT pg_temp.check('a member cancels their own registration',
-  (SELECT status FROM public.event_registrations
-    WHERE id = '00000000-0000-0000-0000-00000000ee01') = 'cancelled');
-UPDATE public.event_registrations SET status = 'confirmed'
+UPDATE public.event_registrations SET amount_paid_cents = 999999, quantity = 50
   WHERE id = '00000000-0000-0000-0000-00000000ee01';
+SELECT pg_temp.as_postgres();
+SELECT pg_temp.check('a member cannot cancel their own registration directly — that is what the server function is for',
+  (SELECT status FROM public.event_registrations
+    WHERE id = '00000000-0000-0000-0000-00000000ee01') <> 'cancelled');
+SELECT pg_temp.check('a member cannot mark their own registration paid',
+  (SELECT amount_paid_cents FROM public.event_registrations
+    WHERE id = '00000000-0000-0000-0000-00000000ee01') <> 999999);
+SELECT pg_temp.check('a member cannot take fifty seats at an event they registered for',
+  (SELECT quantity FROM public.event_registrations
+    WHERE id = '00000000-0000-0000-0000-00000000ee01') <> 50);
+SELECT pg_temp.as_user('00000000-0000-0000-0000-00000000ea03');
 
--- …but nothing else does. RLS makes a blocked UPDATE affect 0 rows, so these
--- assert the effect rather than expecting an error.
+-- Somebody else's registration was never writable either.
 UPDATE public.event_registrations SET status = 'cancelled'
   WHERE id = '00000000-0000-0000-0000-00000000ee02';
 UPDATE public.event_registrations SET amount_paid_cents = 0, refunded_cents = 0
