@@ -12,8 +12,8 @@ anything.
   small, they all gate the same launch decision, and separate branches would
   make this tracker conflict on every merge.
 - **PR:** https://github.com/KingdomLab-team/church-system/pull/1 (draft)
-- **Last updated:** 2026-10-13. All four P0s fixed. PR #1 merged; SEC-02 is on
-  branch `security/sec-02-household-verification`.
+- **Last updated:** 2026-10-13. All four P0s and SEC-02a are on `main` or in
+  review. PRs #1 and #2 merged.
 
 ## Status legend
 
@@ -173,13 +173,31 @@ the stamp dropping on a move, a childless household still working on an address
 match, and the gate closing on an unconfirmed adult the moment a child appears.
 Full gate green, 101 migrations, 19 RLS suites.
 
-### [ ] SEC-02a Admin UI for confirming household links
+### [x] SEC-02a Admin UI for confirming household links
 
-The server functions exist; no admin screen calls them yet. **This must ship
-before the gate does.** Turning on verification with no screen to grant it locks
-every existing family with children out of their own records. Wire
-`listPendingHouseholdLinks` into an admin review queue, with confirm and revoke
-per row, showing who the person would be joining.
+**Fixed** in `src/routes/admin.household-links.tsx`, wired into the admin nav
+under Ministry Operations as "Household Links" with an alert badge.
+
+This was the deployment hazard created by landing SEC-02 before its UI: once
+that migration runs, every family with children is unconfirmed, and without this
+screen no one can let them back in.
+
+The queue lists only links onto households that have children, which is the same
+rule the gate uses, read from the same server function so the two cannot drift.
+Each row shows who the person is, the address they matched, the adults already
+on the household, and the children at stake, because "confirm" is a decision
+about a specific family and staff need to see that family.
+
+There is deliberately no deny button. Leaving a link unconfirmed IS the denial,
+and a button that looked like it did something more would be a lie. The screen
+says so, and points at correcting the address instead.
+
+The nav badge counts through `listPendingHouseholdLinks` rather than
+reimplementing the children rule in the sidebar.
+
+**Verified.** Full gate green: typecheck clean, lint 0 errors, 587 tests,
+production build (which regenerates `routeTree.gen.ts`), 101 migrations, 19 RLS
+suites.
 
 ---
 
@@ -296,3 +314,5 @@ happened, not just the end state.
 - 2026-10-13: SEC-02 built to the owner's chosen scope (children-only gate, no
   backfill). Attack reproduced on the pre-fix tree, then closed. Staff server
   functions shipped; the admin screen is tracked as SEC-02a and blocks the gate.
+- 2026-10-13: SEC-02a built. The SEC-02 gate is now safe to deploy: staff have
+  a screen to confirm families with children.

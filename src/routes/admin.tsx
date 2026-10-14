@@ -4,39 +4,40 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  LayoutDashboard,
-  Users,
-  MessageSquare,
-  Mail,
-  Calendar,
-  HandHelping,
-  HeartHandshake,
-  Heart,
-  QrCode,
-  Settings,
-  LogOut,
-  BookOpen,
-  UserSquare2,
-  Building2,
-  Sparkles,
-  UserCheck,
-  CalendarDays,
   Baby,
+  BarChart3,
+  BookOpen,
+  Building2,
+  Calendar,
+  CalendarDays,
   ChevronDown,
+  ClipboardList,
   ExternalLink,
-  ShieldAlert,
-  ShieldCheck,
+  FileText,
+  HandHelping,
+  Heart,
+  HeartHandshake,
   Home,
-  Smartphone,
+  Import,
+  LayoutDashboard,
+  LogOut,
+  Mail,
   Megaphone,
+  MessageSquare,
   Music,
   Music4,
-  FileText,
-  Workflow,
-  Import,
   Puzzle,
-  BarChart3,
-  ClipboardList,
+  QrCode,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldQuestion,
+  Smartphone,
+  Sparkles,
+  UserCheck,
+  UserSquare2,
+  Users,
+  Workflow,
 } from "lucide-react";
 import { AdminAssistantWidget } from "@/components/admin/AdminAssistantWidget";
 import { useServerFn } from "@tanstack/react-start";
@@ -47,6 +48,7 @@ import { useFeatures } from "@/hooks/useFeatures";
 import { CampusSwitcher } from "@/components/admin/CampusSwitcher";
 import { NOINDEX } from "@/lib/seo";
 import { customizations } from "@/custom";
+import { listPendingHouseholdLinks } from "@/utils/household-verification.functions";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Admin" }, NOINDEX] }),
@@ -66,7 +68,7 @@ type Item = {
   label: string;
   icon: typeof LayoutDashboard;
   exact?: boolean;
-  badgeKey?: "checkin" | "sms" | "membership";
+  badgeKey?: "checkin" | "sms" | "membership" | "householdLinks";
   editorOk?: boolean;
   websiteOk?: boolean;
   /**
@@ -90,6 +92,12 @@ const groups: Group[] = [
       { to: "/admin/checkin/overrides", label: "Check-In Override Log", icon: ShieldAlert },
       { to: "/admin/contacts", label: "CRM Contacts", icon: Users },
       { to: "/admin/households", label: "Households", icon: Home },
+      {
+        to: "/admin/household-links",
+        label: "Household Links",
+        icon: ShieldQuestion,
+        badgeKey: "householdLinks",
+      },
       { to: "/admin/groups", label: "Groups", icon: Users },
       { to: "/admin/workflows", label: "Workflows", icon: Workflow },
       {
@@ -210,7 +218,9 @@ function AdminLayout() {
   const [checkinCount, setCheckinCount] = useState<number>(0);
   const [smsCount, setSmsCount] = useState<number>(0);
   const [membershipCount, setMembershipCount] = useState<number>(0);
+  const [householdLinkCount, setHouseholdLinkCount] = useState<number>(0);
   const fetchUnansweredSms = useServerFn(unansweredSmsCount);
+  const fetchPendingHouseholdLinks = useServerFn(listPendingHouseholdLinks);
 
   const initialOpen = useMemo(() => {
     const o: Record<string, boolean> = {};
@@ -323,12 +333,34 @@ function AdminLayout() {
     };
   }, [isStaff]);
 
+  // Household links waiting on a person (SEC-02). Counted through the same
+  // server function the review screen uses, so the "only households with
+  // children" rule is not reimplemented here and cannot drift from it.
+  useEffect(() => {
+    if (!isStaff) return;
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const res = await fetchPendingHouseholdLinks();
+        if (!cancelled) setHouseholdLinkCount(res.pending.length);
+      } catch {
+        // A badge is not worth a toast; the screen itself reports failures.
+      }
+    };
+    void refresh();
+    const t = setInterval(refresh, 60000);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, [isStaff, fetchPendingHouseholdLinks]);
+
   useEffect(() => {
     if (typeof document === "undefined") return;
     const base = document.title.replace(/^\(\d+\)\s*/, "");
-    const total = smsCount + membershipCount;
+    const total = smsCount + membershipCount + householdLinkCount;
     document.title = total > 0 ? `(${total}) ${base}` : base;
-  }, [smsCount, membershipCount, location.pathname]);
+  }, [smsCount, membershipCount, householdLinkCount, location.pathname]);
 
   if (loading || !user) {
     return (
@@ -377,9 +409,12 @@ function AdminLayout() {
           ? smsCount
           : s.badgeKey === "membership"
             ? membershipCount
-            : 0;
+            : s.badgeKey === "householdLinks"
+              ? householdLinkCount
+              : 0;
     const showBadge = !!s.badgeKey && badgeCount > 0;
-    const isAlertBadge = s.badgeKey === "sms" || s.badgeKey === "membership";
+    const isAlertBadge =
+      s.badgeKey === "sms" || s.badgeKey === "membership" || s.badgeKey === "householdLinks";
     return (
       <Link
         key={s.to}
@@ -435,7 +470,8 @@ function AdminLayout() {
             );
             const groupAlertCount =
               (g.items.some((i) => i.badgeKey === "sms") ? smsCount : 0) +
-              (g.items.some((i) => i.badgeKey === "membership") ? membershipCount : 0);
+              (g.items.some((i) => i.badgeKey === "membership") ? membershipCount : 0) +
+              (g.items.some((i) => i.badgeKey === "householdLinks") ? householdLinkCount : 0);
             const groupBadge = !isOpen && groupAlertCount > 0;
             return (
               <div key={g.id} className="mb-1">
