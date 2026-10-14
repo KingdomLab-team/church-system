@@ -478,3 +478,65 @@ export function formatCents(cents: number): string {
 export function checkinQrUrl(origin: string, token: string): string {
   return `${origin.replace(/\/$/, "")}/admin/events?checkin=${encodeURIComponent(token)}`;
 }
+
+// ---------------------------------------------------------------------------
+// PAY-01: a paid event must actually charge
+// ---------------------------------------------------------------------------
+
+export type TicketAvailability = {
+  id: string;
+  is_active: boolean;
+  available_from: string | null;
+  available_until: string | null;
+};
+
+export type TicketChoice =
+  | { ok: true; ticketId: string | null }
+  | { ok: false; reason: "ticket-required" | "bad-ticket" };
+
+/**
+ * Decide whether the ticket a registrant chose may be used.
+ *
+ * `ticket_type_id` is nullable, and the price falls out of the ticket. So on a
+ * paid event, omitting the ticket priced the registration at zero and the
+ * handler took the free branch: a confirmed place at a paid camp with nothing
+ * owed and nothing paid. The posted price was never trusted, but the posted
+ * ABSENCE of a ticket was.
+ *
+ * A free place on a paid event is a legitimate thing for a church to offer. It
+ * just has to be declared: a ticket type priced at zero, not the lack of a
+ * ticket. Promo codes still reduce a real ticket to nothing through
+ * priceRegistration, which is unchanged.
+ *
+ * Availability is checked here too. The old lookup matched only the id and the
+ * event, so an archived ticket type or a lapsed early-bird price still worked.
+ */
+export function chooseTicket(input: {
+  requiresPayment: boolean;
+  ticketTypeId: string | null;
+  /** The ticket row, already confirmed to belong to this event, or null. */
+  ticket: TicketAvailability | null;
+  now: Date;
+}): TicketChoice {
+  if (!input.ticketTypeId) {
+    // A free event needs no ticket. A paid one cannot be registered for
+    // without naming what is being bought.
+    return input.requiresPayment
+      ? { ok: false, reason: "ticket-required" }
+      : { ok: true, ticketId: null };
+  }
+
+  const t = input.ticket;
+  if (!t || t.id !== input.ticketTypeId) return { ok: false, reason: "bad-ticket" };
+  if (!t.is_active) return { ok: false, reason: "bad-ticket" };
+
+  const at = input.now.getTime();
+  if (t.available_from && new Date(t.available_from).getTime() > at) {
+    return { ok: false, reason: "bad-ticket" };
+  }
+  if (t.available_until && new Date(t.available_until).getTime() <= at) {
+    return { ok: false, reason: "bad-ticket" };
+  }
+
+  return { ok: true, ticketId: t.id };
+}

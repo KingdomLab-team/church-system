@@ -21,6 +21,7 @@ import {
   type PromoCode,
   type TicketType,
   type WaitlistEntry,
+  chooseTicket,
 } from "./registrations";
 
 const now = new Date("2026-06-01T12:00:00Z");
@@ -647,5 +648,91 @@ describe("checkinQrUrl", () => {
     expect(checkinQrUrl("https://church.org/", "abc123")).toBe(
       "https://church.org/admin/events?checkin=abc123",
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// PAY-01. ticket_type_id is nullable and the price comes from the ticket, so
+// omitting it priced a paid registration at zero and the handler took the free
+// branch: a confirmed place at a paid camp with nothing owed and nothing paid.
+// ---------------------------------------------------------------------------
+describe("chooseTicket", () => {
+  const live = {
+    id: "11111111-1111-4111-8111-111111111111",
+    is_active: true,
+    available_from: null,
+    available_until: null,
+  };
+  const now = new Date("2026-06-01T12:00:00Z");
+
+  it("refuses a paid event with no ticket chosen — the whole bug", () => {
+    const r = chooseTicket({
+      requiresPayment: true,
+      ticketTypeId: null,
+      ticket: null,
+      now,
+    });
+    expect(r).toEqual({ ok: false, reason: "ticket-required" });
+  });
+
+  it("allows a free event with no ticket", () => {
+    expect(chooseTicket({ requiresPayment: false, ticketTypeId: null, ticket: null, now })).toEqual(
+      { ok: true, ticketId: null },
+    );
+  });
+
+  it("allows a real ticket on a paid event", () => {
+    expect(
+      chooseTicket({ requiresPayment: true, ticketTypeId: live.id, ticket: live, now }),
+    ).toEqual({ ok: true, ticketId: live.id });
+  });
+
+  it("refuses a ticket id that resolved to nothing", () => {
+    expect(
+      chooseTicket({ requiresPayment: true, ticketTypeId: live.id, ticket: null, now }),
+    ).toEqual({ ok: false, reason: "bad-ticket" });
+  });
+
+  // The old lookup matched the id and the event and nothing else, so these two
+  // still priced a registration.
+  it("refuses an archived ticket type", () => {
+    expect(
+      chooseTicket({
+        requiresPayment: true,
+        ticketTypeId: live.id,
+        ticket: { ...live, is_active: false },
+        now,
+      }),
+    ).toEqual({ ok: false, reason: "bad-ticket" });
+  });
+
+  it("refuses an early-bird price that has lapsed", () => {
+    expect(
+      chooseTicket({
+        requiresPayment: true,
+        ticketTypeId: live.id,
+        ticket: { ...live, available_until: "2026-05-01T00:00:00Z" },
+        now,
+      }),
+    ).toEqual({ ok: false, reason: "bad-ticket" });
+  });
+
+  it("refuses a ticket that has not opened yet", () => {
+    expect(
+      chooseTicket({
+        requiresPayment: true,
+        ticketTypeId: live.id,
+        ticket: { ...live, available_from: "2026-07-01T00:00:00Z" },
+        now,
+      }),
+    ).toEqual({ ok: false, reason: "bad-ticket" });
+  });
+
+  // A church genuinely does offer free places at a paid event. The rule is that
+  // it must be declared as a zero-priced ticket, which this still allows.
+  it("allows a declared free ticket on a paid event", () => {
+    expect(
+      chooseTicket({ requiresPayment: true, ticketTypeId: live.id, ticket: live, now }),
+    ).toEqual({ ok: true, ticketId: live.id });
   });
 });

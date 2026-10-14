@@ -55,27 +55,51 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
           { auth: { autoRefreshToken: false, persistSession: false } },
         );
 
+        // PAY-03. This used to ignore the insert error entirely and return
+        // 200, so a gift that failed to save looked identical to one that
+        // saved. Stripe does not retry a 200, so the money was taken and the
+        // church had no record of it.
+        //
+        // A durable write that fails now throws, the outer catch returns 500,
+        // and Stripe retries. Better a duplicate delivery against a unique
+        // index than a gift that quietly never existed.
         async function record(
           row: Record<string, unknown>,
           dedupeKey: { col: string; val: string },
         ) {
-          // Idempotency: skip if we already logged this payment.
-          const { data: existing } = await supabase
+          // Fast path. The unique index below is what actually guarantees
+          // this; the read only saves a pointless insert on the common retry.
+          const { data: existing, error: existingError } = await supabase
             .from("donations")
             .select("id")
             .eq(dedupeKey.col, dedupeKey.val)
             .maybeSingle();
+          if (existingError) {
+            throw new Error(`donation lookup failed: ${existingError.message}`);
+          }
           if (existing) return;
-          const { data: inserted } = await supabase
+
+          const { data: inserted, error: insertError } = await supabase
             .from("donations")
             .insert(row)
             .select("id")
             .single();
+
+          if (insertError) {
+            // 23505: another delivery of this same event won the race and the
+            // gift is already recorded. That is success, not failure.
+            if (insertError.code === "23505") return;
+            throw new Error(`donation insert failed: ${insertError.message}`);
+          }
+
           if (inserted?.id) {
             try {
               await sendDonationReceiptByDonationId(inserted.id, { force: false });
-            } catch {
-              /* receipt failures shouldn't fail the webhook */
+            } catch (e) {
+              // A receipt is a courtesy; the gift is already safely recorded.
+              // Failing the webhook here would make Stripe retry a write that
+              // succeeded.
+              console.error("donation receipt failed", e);
             }
           }
         }

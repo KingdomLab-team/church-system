@@ -12,9 +12,8 @@ anything.
   small, they all gate the same launch decision, and separate branches would
   make this tracker conflict on every merge.
 - **PR:** https://github.com/KingdomLab-team/church-system/pull/1 (draft)
-- **Last updated:** 2026-10-13. All four P0s on `main`. PR #3 in review
-  (SEC-02a, SETUP-01, SETUP-02, REL-01). SEC-06 and SEC-07 on
-  `security/sec-05-07`, stacked on PR #3.
+- **Last updated:** 2026-10-13. All four P0s on `main`. PR #3 and PR #4 in
+  review. PAY-01 and PAY-03 on `payments/pay-01-03`, stacked on PR #4.
 
 ## Status legend
 
@@ -274,12 +273,43 @@ resident opting out hides the address from everyone. 605 tests total.
 
 ## P1: payments and events
 
-### [ ] PAY-01 Paid events can register for free with no ticket
+### [x] PAY-01 Paid events can register for free with no ticket
 
-`startRegistration` in `src/utils/registrations.functions.ts`: `ticket_type_id`
-is nullable, price falls to zero, and the handler takes the free branch even
-when `requires_payment` is true. The same entrypoint reads `context.userId`
-with no auth middleware populating it.
+**Fixed.** New `chooseTicket()` in `src/lib/registrations.ts`, called by
+`startRegistration`. A paid event with no ticket chosen is refused outright.
+
+The shape of the bug is worth keeping in mind: the posted *price* was never
+trusted (there is a comment in the handler saying so), but the posted *absence
+of a ticket* was, and the price is derived from the ticket. Omitting it priced
+the registration at zero and the free branch ran: a confirmed place at a paid
+camp with nothing owed and nothing paid.
+
+A free place on a paid event stays possible, because churches really do offer
+them. It just has to be declared as a zero-priced ticket rather than inferred
+from a missing one. Promo codes still reduce a real ticket to nothing through
+`priceRegistration`, untouched.
+
+The same lookup also ignored `is_active` and the availability window, so an
+archived ticket type or a lapsed early-bird price still priced a registration.
+`chooseTicket` checks both.
+
+**Still open, carried to its own item:** the audit also noted `startRegistration`
+reads `context.userId` with no auth middleware populating it. That is a separate
+change (optional authentication for a public/member mixed entrypoint) and is
+tracked as PAY-01a below.
+
+**Verified.** 8 new unit tests including the exact bug, the archived ticket, the
+lapsed early-bird, the not-yet-open ticket, and the declared free ticket still
+working. 613 tests.
+
+### [ ] PAY-01a `startRegistration` has no middleware to populate `context.userId`
+
+Noted by the audit alongside PAY-01. The handler reads `context.userId` to
+decide member eligibility, but nothing populates it, so a members-only event
+refuses a signed-in member as "sign-in-required". Needs verified optional
+authentication: a public event must still accept a guest, so
+`requireSupabaseAuth` cannot simply be added. Needs an end-to-end browser test,
+which this environment cannot run.
 
 ### [ ] PAY-02 Capacity, holds and payment confirmation are not atomic
 
@@ -287,11 +317,35 @@ Capacity checked separately from insert, so two buyers can take the last seat.
 Checkout created before the local hold. Hold expiry not aligned with Stripe
 Checkout expiry. Cleanup can delete a hold before a late payment lands.
 
-### [ ] PAY-03 Donation webhooks acknowledge failed writes
+### [x] PAY-03 Donation webhooks acknowledge failed writes
 
-`src/routes/api/public/stripe-webhook.ts` ignores Supabase insert errors and
-can return 200 without storing the gift. Needs an idempotent provider-event
-ledger and retryable errors on durable-write failure.
+**Fixed** in two parts, because the audit found two problems in one function.
+
+Code: `record()` destructured only `data` from the insert, so an insert that
+failed looked exactly like one that succeeded and the handler returned 200.
+Stripe does not retry a 200, so the money was taken and the church had no record
+of it. Both the lookup and the insert errors now throw; the existing outer catch
+returns 500 and Stripe retries.
+
+SQL, `20261013240000_pay03_donation_idempotency.sql`: deduplication was
+read-then-write, which is a race. Two deliveries of the same event could both
+read "nothing there" and both insert, putting one gift on a giving statement
+twice. A partial unique index on `stripe_payment_intent_id` makes the second
+insert fail, and the handler treats `23505` as already-recorded. Partial because
+hand-entered gifts (cash, cheques) have no payment intent and are genuinely
+distinct rows.
+
+The migration refuses to run if duplicates already exist, naming the count and
+the query to find them, rather than silently failing on index creation.
+Duplicated gifts in the books are a decision for a person.
+
+A receipt that fails still does not fail the webhook: the gift is already
+safely recorded at that point, and retrying would duplicate a write that
+succeeded.
+
+**Verified.** New suite `supabase/tests/rls-donation-idempotency.sql`, 5 checks.
+Proven to fail without the migration at *"the same payment intent cannot be
+recorded twice (statement was allowed)"*.
 
 ---
 
@@ -400,3 +454,5 @@ happened, not just the end state.
   PAY-01 to PAY-03, OPS-01, REL-02.
 - 2026-10-13: SEC-06 and SEC-07 fixed and regression-tested. SEC-05 is the last
   open security finding; it needs a bootstrap-secret design call.
+- 2026-10-13: PAY-01 and PAY-03 fixed and regression-tested. PAY-02 (capacity
+  atomicity) is next; PAY-01a and SEC-05 need input.

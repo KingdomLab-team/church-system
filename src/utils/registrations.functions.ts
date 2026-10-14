@@ -16,6 +16,7 @@ import {
   priceRegistration,
   registrationTotals,
   registrationWindow,
+  chooseTicket,
   type PromoCode,
   type TicketType,
 } from "@/lib/registrations";
@@ -268,8 +269,31 @@ export const startRegistration = createServerFn({ method: "POST" })
           .eq("settings_id", settings.id) // never price against another event's ticket
           .maybeSingle()
       : { data: null };
-    if (data.ticket_type_id && !ticket) {
-      return { kind: "refused", reason: "bad-ticket", message: "That ticket is not available." };
+    // PAY-01. The price comes from the ticket, so no ticket meant no price and
+    // the free branch below ran on a paid event. A free place has to be an
+    // explicit zero-priced ticket, not the absence of one.
+    const ticketChoice = chooseTicket({
+      requiresPayment: settings.requires_payment,
+      ticketTypeId: data.ticket_type_id,
+      ticket: ticket
+        ? {
+            id: ticket.id,
+            is_active: ticket.is_active,
+            available_from: ticket.available_from,
+            available_until: ticket.available_until,
+          }
+        : null,
+      now,
+    });
+    if (!ticketChoice.ok) {
+      return {
+        kind: "refused",
+        reason: ticketChoice.reason,
+        message:
+          ticketChoice.reason === "ticket-required"
+            ? "Please choose a ticket for this event."
+            : "That ticket is not available.",
+      };
     }
 
     const { data: promoRow } = data.promo_code
