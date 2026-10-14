@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/utils/admin.server";
 import { generateSecurityCode } from "@/lib/checkin";
+import { verifiedHouseholdId } from "@/utils/household-access.server";
 
 const TWILIO_KEYS = ["twilio.account_sid", "twilio.auth_token", "twilio.from_number"] as const;
 
@@ -438,14 +439,9 @@ export const getSignedChildPhoto = createServerFn({ method: "POST" })
 
       let allowed = false;
       if (child?.household_id) {
-        const { data: prof } = await supabaseAdmin
-          .from("profiles")
-          .select("household_id")
-          .eq("id", userId)
-          .maybeSingle();
-        if (prof?.household_id && prof.household_id === child.household_id) {
-          allowed = true;
-        }
+        // SEC-02b: the verified household, not the address-matched column.
+        const householdId = await verifiedHouseholdId(supabase);
+        if (householdId && householdId === child.household_id) allowed = true;
       }
       if (!allowed) {
         const { data: link } = await supabaseAdmin

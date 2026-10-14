@@ -6,6 +6,9 @@ import { resolveTimeZone, TIMEZONE_SETTING_KEY } from "@/lib/timezone";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { performCheckIn } from "@/utils/checkin.functions";
 import { generateToken } from "@/utils/email.server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { verifiedHouseholdId } from "@/utils/household-access.server";
 
 // Lazy so `web-push` (Node-only) stays out of the client bundle. See the same
 // note in announcements.functions.ts.
@@ -56,17 +59,22 @@ async function checkinConfig() {
   };
 }
 
-/** The children this person may pre-check-in (household + confirmed links). */
-async function eligibleChildrenFor(userId: string) {
-  const [{ data: prof }, { data: links }] = await Promise.all([
-    supabaseAdmin.from("profiles").select("household_id").eq("id", userId).maybeSingle(),
+/**
+ * The children this person may pre-check-in (household + confirmed links).
+ *
+ * SEC-02b: the household comes from current_household_id() through the
+ * caller's own client, so an unconfirmed address match onto a family with
+ * children grants nothing here, the same as it grants nothing through RLS.
+ */
+async function eligibleChildrenFor(supabase: SupabaseClient<Database>, userId: string) {
+  const [householdId, { data: links }] = await Promise.all([
+    verifiedHouseholdId(supabase),
     supabaseAdmin
       .from("child_parents")
       .select("child_id")
       .eq("parent_id", userId)
       .eq("status", "confirmed"),
   ]);
-  const householdId = prof?.household_id ?? null;
   const linkedIds = (links ?? []).map((l) => l.child_id);
   const filters: string[] = [];
   if (householdId) filters.push(`household_id.eq.${householdId}`);
@@ -99,7 +107,7 @@ export const getMobileCheckinContext = createServerFn({ method: "GET" })
     const now = new Date();
     const [cfg, { children }, { data: rooms }, { data: pending }] = await Promise.all([
       checkinConfig(),
-      eligibleChildrenFor(userId),
+      eligibleChildrenFor(context.supabase, userId),
       supabaseAdmin
         .from("checkin_rooms")
         .select("id, name, min_age_months, max_age_months, sort_order")
@@ -153,7 +161,7 @@ export const createPendingCheckin = createServerFn({ method: "POST" })
 
     // Enforce eligibility server-side: every requested child must be one of
     // this person's own household children or confirmed-linked children.
-    const { householdId, children } = await eligibleChildrenFor(userId);
+    const { householdId, children } = await eligibleChildrenFor(context.supabase, userId);
     const eligible = children.map((c) => c.id);
     if (!allEligible(data.child_ids, eligible))
       return { ok: false as const, reason: "not_eligible" as const };
