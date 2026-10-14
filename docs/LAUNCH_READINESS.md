@@ -12,7 +12,7 @@ anything.
   small, they all gate the same launch decision, and separate branches would
   make this tracker conflict on every merge.
 - **PR:** _(link added once opened)_
-- **Last updated:** 2026-10-13, after SEC-01.
+- **Last updated:** 2026-10-13, after SEC-04.
 
 ## Status legend
 
@@ -125,7 +125,7 @@ or gate it behind verified identity.
 **Acceptance.** Raw PostgREST writes cannot change the mapping; knowing another
 donor's email or customer ID cannot produce their portal URL.
 
-### [ ] SEC-04 "Self-cancel" policy permits financial and seat tampering
+### [x] SEC-04 "Self-cancel" policy permits financial and seat tampering
 
 **Problem.** `20260916000000_event_registrations.sql` comments that self-cancel
 is the only change a registrant may make, but the UPDATE policy only checks
@@ -137,8 +137,24 @@ quantity.
 Note: revoking individual column grants does not override an existing
 table-wide UPDATE grant, so the table grant has to go.
 
-**Acceptance.** A registrant cannot change payment amount, status, ticket or
-event identifiers, or seat count. Cancellation still works.
+**Fixed** in `20261013210100_sec04_registration_self_cancel.sql`. The member
+UPDATE policy is dropped outright. A column-scoped policy does not exist in
+PostgreSQL, and column grants would not help because a table-wide UPDATE grant
+overrides them, so the direct write had to go.
+
+Members lose nothing: `cancelMyRegistration` in
+`src/utils/registrations.functions.ts` was already the real cancel path. It runs
+as the service role, honours `allow_self_cancel`, records who cancelled and why,
+and deliberately does not auto-refund. The dropped policy was a second,
+unguarded door onto the same table. No browser code updates this table directly,
+so nothing else changes. The staff policy is untouched.
+
+A table comment now records why the policy must not come back.
+
+**Verified.** `supabase/tests/rls-event-registrations.sql` extended, 32 to 34
+checks. Proven to fail without the migration: the run stops at *"a member cannot
+cancel their own registration directly"*. New assertions also cover marking
+yourself paid and taking fifty seats. Full gate green.
 
 ---
 
@@ -245,3 +261,5 @@ happened, not just the end state.
   `security/launch-readiness` opened off `6f8a793`.
 - 2026-10-13: SEC-01 fixed and regression-tested. Vulnerability confirmed
   reproducible against the pre-fix tree before closing it.
+- 2026-10-13: SEC-04 fixed and regression-tested, also confirmed reproducible
+  before the fix. Next up SEC-03, then SEC-02 (the big one).
