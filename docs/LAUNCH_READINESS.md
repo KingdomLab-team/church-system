@@ -12,7 +12,7 @@ anything.
   small, they all gate the same launch decision, and separate branches would
   make this tracker conflict on every merge.
 - **PR:** _(link added once opened)_
-- **Last updated:** 2026-10-13, after step 0.
+- **Last updated:** 2026-10-13, after SEC-01.
 
 ## Status legend
 
@@ -48,7 +48,7 @@ Any new fix should be checked against both.
 
 ## P0: must ship before any church touches this
 
-### [ ] SEC-01 Email queue RPCs reachable by `anon` and `authenticated`
+### [x] SEC-01 Email queue RPCs reachable by `anon` and `authenticated`
 
 **Problem.** `supabase/migrations/20260509015021_email_infra.sql` creates four
 `SECURITY DEFINER` functions (`enqueue_email`, `read_email_batch`,
@@ -67,8 +67,24 @@ Confirmed: no migration anywhere in the repo revokes anything from
 authenticated` and granting only `service_role`. Also sweep every other
 `SECURITY DEFINER` function in `public` for the same gap.
 
-**Acceptance.** `anon` and an ordinary authenticated member cannot execute any
-of the four. The worker still processes a queued email.
+**Fixed** in `20261013210000_sec01_privileged_rpc_grants.sql`. Revokes all four
+from `PUBLIC, anon, authenticated` and grants `service_role`; locks the `pgmq`
+schema and its tables away from the API roles; and revokes EXECUTE from the API
+roles on every `RETURNS trigger` function in `public`, by return type so later
+additions are covered.
+
+Deliberately **not** revoked: `is_staff()`, `is_superadmin()`, `has_role()` and
+the other RLS helpers. Policy expressions are evaluated with the privileges of
+the querying role, so `authenticated` must keep EXECUTE on them or every policy
+that calls one starts failing.
+
+**Verified.** New suite `supabase/tests/rls-email-queue.sql`, 8 checks. Proven
+to fail without the migration: with it removed the run stops at *"a member
+cannot read the auth email queue (statement was allowed)"*, which is the
+account-takeover path in the audit reproduced locally. With the migration,
+member, admin and anon are all denied read, enqueue, delete and DLQ-move, and
+the worker still reads its batch. Full gate green: typecheck clean, lint 0
+errors, 587 tests, 98 migrations, all 16 RLS suites.
 
 ### [ ] SEC-02 A self-edited address grants access to another family's children
 
@@ -227,3 +243,5 @@ happened, not just the end state.
 - 2026-10-13: Tracker created. Audit findings independently verified against the
   code for SEC-01, SEC-02, SEC-03, SEC-04, SETUP-01 and REL-01. Branch
   `security/launch-readiness` opened off `6f8a793`.
+- 2026-10-13: SEC-01 fixed and regression-tested. Vulnerability confirmed
+  reproducible against the pre-fix tree before closing it.
