@@ -12,8 +12,9 @@ anything.
   small, they all gate the same launch decision, and separate branches would
   make this tracker conflict on every merge.
 - **PR:** https://github.com/KingdomLab-team/church-system/pull/1 (draft)
-- **Last updated:** 2026-10-13. All four P0s and SEC-02a are on `main` or in
-  review. PRs #1 and #2 merged.
+- **Last updated:** 2026-10-13. All four P0s on `main`. SEC-02a, SETUP-01,
+  SETUP-02 and REL-01 in review on
+  `security/sec-02a-household-review`.
 
 ## Status legend
 
@@ -251,19 +252,39 @@ ledger and retryable errors on durable-write failure.
 
 ## P1: setup and operations
 
-### [ ] SETUP-01 Two migrations share version `20260916000000`
+### [x] SETUP-01 Two migrations share version `20260916000000`
 
-`20260916000000_drop_site_previews.sql` and
-`20260916000000_event_registrations.sql`. Supabase tracks applied migrations by
-version, so `supabase db push` on a fresh install may conflict or skip work.
-Renaming needs a repair note for anyone who has already applied them.
+**Fixed.** `event_registrations` renumbered to `20260916000001`.
+`drop_site_previews` keeps `20260916000000`, which preserves the order the two
+have always applied in (they sorted alphabetically within the shared version).
+The files are independent: one drops a removed internal table, the other builds
+event registrations.
 
-### [ ] SETUP-02 Preferred setup path leaves example-domain links
+A repair note is in `docs/UPDATING.md` for anyone who already applied the old
+pair: their history recorded the version once, so the renumbered file looks new
+and would re-run. The file is not idempotent, so they run
+`supabase migration repair --status applied 20260916000001` first.
 
-`src/config/church.config.ts` still carries `gracecommunity.example.org`;
-`SITE_URL` in `src/lib/seo.ts` derives from it. `scripts/setup.mjs` sets
-`PUBLIC_SITE_URL` and database settings but never updates the static config, so
-invitation, child-link, receipt and SEO paths can emit the example domain.
+**Verified.** 101 migrations apply in order, all 19 RLS suites pass.
+
+### [x] SETUP-02 Preferred setup path leaves example-domain links
+
+**Fixed.** `SITE_URL` in `src/lib/seo.ts` now resolves env-first:
+`VITE_PUBLIC_SITE_URL`, then `PUBLIC_SITE_URL`, then the config domain as a
+fallback for a hand-provisioned install.
+
+The VITE_ prefix is the crux. `church.config.ts` is generated and the wizard
+never rewrites it, and canonical links, `og:url` and sitemap entries render in
+the **client** bundle, which only receives VITE_-prefixed variables. So the
+server knew its real address while the browser shipped the template's example
+domain. `siteUrlLines()` now emits both names, `scripts/setup.mjs` pushes both
+to Vercel, and `.env.example` documents the pair.
+
+`SITE_URL_IS_PLACEHOLDER` is exported so Diagnostics can surface an install
+still naming itself `*.example.org`.
+
+**Verified.** New test asserts the two env names never drift apart, which is the
+failure that caused this. 588 tests, production build clean.
 
 ### [ ] OPS-01 Backups can be incomplete, restores can make private buckets public
 
@@ -277,12 +298,26 @@ reconstructed.
 
 ## Release housekeeping
 
-### [ ] REL-01 AGPL dependency in an MIT project
+### [x] REL-01 AGPL dependency in an MIT project
 
-`ua-parser-js` resolves to 2.0.10, licensed AGPL-3.0-or-later, used by the QR
-redirect route `src/routes/r.$slug.tsx`. Upstream licenses v1 as MIT and v2 as
-AGPL/commercial. Replace it or resolve the obligation deliberately. The repo's
-own MIT LICENSE does not override a dependency's terms.
+**Fixed.** Dependency removed; `ua-parser-js` no longer appears in
+`package-lock.json` at all. `@types/ua-parser-js` went with it.
+
+The route used exactly two fields, `device.type` and `os.name`, so
+`src/lib/user-agent.ts` derives those directly. Scope is deliberate: the QR
+report answers "phone, tablet or desktop, roughly which platform", user-agent
+strings are self-reported, and nothing more serious than a bar chart rests on
+the answer.
+
+Pinning v1 was the alternative and was rejected: it leaves the church on a
+frozen major version forever to dodge a licence, which is a trap handed to
+whoever maintains this next.
+
+**Verified.** 11 new tests covering the ordering traps that make a hand-rolled
+parser wrong: an iPad string contains "Mobile", an Android tablet is marked by
+the ABSENCE of "Mobile", an iPhone contains "like Mac OS X", Android contains
+"Linux", and a Chromebook is Linux-adjacent. Junk and empty agents return
+desktop/null rather than throwing. 598 tests, build clean.
 
 ### [ ] REL-02 Assurance gap
 
@@ -316,3 +351,5 @@ happened, not just the end state.
   functions shipped; the admin screen is tracked as SEC-02a and blocks the gate.
 - 2026-10-13: SEC-02a built. The SEC-02 gate is now safe to deploy: staff have
   a screen to confirm families with children.
+- 2026-10-13: SETUP-01, SETUP-02 and REL-01 done. Remaining: SEC-05 to SEC-07,
+  PAY-01 to PAY-03, OPS-01, REL-02.

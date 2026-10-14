@@ -61,6 +61,31 @@ git remote add upstream https://github.com/KingdomLab-team/church-system.git
    template's release notes for any new manual setup (a new cron job, a new
    integration key).
 
+## One-off repair: the duplicated 2026-09-16 migration
+
+Two migrations once shared the version `20260916000000`:
+`drop_site_previews` and `event_registrations`. Supabase tracks applied
+migrations by version, not by filename, so a database that applied both
+recorded the version once. `event_registrations` has been renumbered to
+`20260916000001` to fix that.
+
+**A fresh install needs nothing.** Both files apply in the same order they
+always did.
+
+**An install that already applied the old pair** will see Supabase try to run
+`20260916000001_event_registrations.sql` again, because that version is not in
+its history. The file is not idempotent, so let the CLI record it as applied
+without re-running it:
+
+```bash
+supabase migration repair --status applied 20260916000001
+```
+
+Then `supabase db push` as usual. Confirm the tables are intact before and
+after: `event_registrations`, `event_registration_settings`,
+`event_ticket_types` and `event_registration_holds` should all still be there
+with their rows.
+
 ## Keeping customisations out of the way
 
 Everything a church adds should live in **`src/custom/`** and

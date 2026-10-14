@@ -1,10 +1,36 @@
 import { churchConfig } from "@/config/church.config";
 import type { ResolvedChurch } from "@/lib/church-settings";
 
-// Canonical site origin. Each church is its own deploy on its own domain, which
-// is known at provision time and baked into church.config (church.config.domain),
-// so per-route canonical URLs are correct without a runtime lookup.
-export const SITE_URL = `https://${churchConfig.domain}`;
+// Canonical site origin, resolved once for SEO, callbacks and anything else
+// that needs to name this site.
+//
+// SETUP-02: this used to be `https://${churchConfig.domain}` alone, and
+// church.config.ts is a generated file the setup wizard never rewrites. A
+// church that followed the preferred setup path kept the template's example
+// domain in every canonical link, sitemap entry, og:url and child link, while
+// PUBLIC_SITE_URL held the real address all along.
+//
+// VITE_PUBLIC_SITE_URL is the same value as PUBLIC_SITE_URL, exposed to the
+// client bundle because canonical URLs are rendered there too. The config
+// domain stays as the fallback so a hand-provisioned install that sets the
+// domain and no env var still works.
+const configuredOrigin = (
+  (typeof import.meta !== "undefined" ? import.meta.env?.VITE_PUBLIC_SITE_URL : undefined) ??
+  (typeof process !== "undefined" ? process.env?.PUBLIC_SITE_URL : undefined) ??
+  ""
+)
+  .toString()
+  .trim()
+  .replace(/\/+$/, "");
+
+export const SITE_URL = configuredOrigin || `https://${churchConfig.domain}`;
+
+/**
+ * True when the site is still naming itself by the template's example domain.
+ * Diagnostics surfaces this: every canonical link, sitemap entry and emailed
+ * link is wrong until it is false.
+ */
+export const SITE_URL_IS_PLACEHOLDER = SITE_URL.includes(".example.org");
 
 export function canonical(path: string) {
   const p = path.startsWith("/") ? path : `/${path}`;

@@ -667,6 +667,9 @@ const STEPS = [
       if (!want) throw new Error("No site address yet; the deploy step has not finished.");
       writeEnv(siteUrlLines(want));
       setVercelEnv("PUBLIC_SITE_URL", want);
+      // Vite only injects VITE_-prefixed vars into the client bundle, and the
+      // canonical/og:url tags are rendered there (SETUP-02).
+      setVercelEnv("VITE_PUBLIC_SITE_URL", want);
       deployPrebuilt(state);
       if (!(await waitForSite(want))) throw new Error(`${want}/api/version is not answering yet.`);
       state.deployedSiteUrl = want;
