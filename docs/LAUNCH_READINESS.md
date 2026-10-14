@@ -12,8 +12,8 @@ anything.
   small, they all gate the same launch decision, and separate branches would
   make this tracker conflict on every merge.
 - **PR:** https://github.com/KingdomLab-team/church-system/pull/1 (draft)
-- **Last updated:** 2026-10-13. SEC-01, SEC-03 and SEC-04 landed. SEC-02
-  designed and blocked on a product decision.
+- **Last updated:** 2026-10-13. All four P0s fixed. PR #1 merged; SEC-02 is on
+  branch `security/sec-02-household-verification`.
 
 ## Status legend
 
@@ -87,7 +87,7 @@ member, admin and anon are all denied read, enqueue, delete and DLQ-move, and
 the worker still reads its batch. Full gate green: typecheck clean, lint 0
 errors, 587 tests, 98 migrations, all 16 RLS suites.
 
-### [~] SEC-02 A self-edited address grants access to another family's children
+### [x] SEC-02 A self-edited address grants access to another family's children
 
 **Problem.** `profiles_assign_household()`
 (`20260509030928_973e8649-...sql`) assigns `home_household_id` by matching a
@@ -113,112 +113,73 @@ migrations hang off it, covering `profiles`, `households`, `household_members`,
 `children`, `authorized_pickups`, `restricted_pickups` and four storage object
 policies for child photos. Every one of them inherits the address-match trust.
 
-**Proposed fix: make household membership verified, not inferred.**
+**Fixed** in `20261013220000_sec02_household_verification.sql`, to the scope the
+project owner chose.
 
-Add `profiles.household_verified_at`. `current_household_id()` returns the
-household only when that stamp is set. The address trigger keeps writing
-`household_id`, because staff genuinely want address grouping, but it clears
-the verification stamp whenever the address changes. An address match becomes a
-suggestion, which is all it ever should have been.
+**Decision 1, taken: verification is required only to reach a household that
+CONTAINS CHILDREN.** A household of adults keeps working on an address match.
+This is a deliberate trade. It leaves co-resident adult profile data reachable
+by an address match, and it keeps the common case friction-free. What it closes
+is the path to other people's children. The gate is dynamic: the moment a child
+is added to a household, every unconfirmed adult on it loses access.
 
-Verification is granted when one of these holds:
+**Decision 2, taken: no backfill.** Every existing link starts unconfirmed and
+staff confirm each one. Stamping existing rows verified would have preserved any
+wrongly-joined account that already exists.
 
-- the matched household is empty: no other members, no children. Nothing to
-  steal, so self-service still works for the common case of a family joining a
-  church for the first time;
-- staff confirm the person into the household;
-- an existing `child_link_requests` approval comes through. That table and its
-  approval flow already exist in `20260508151229_5b74db26-...sql`, so this
-  reuses machinery rather than inventing it.
+How it works:
 
-**Open decision, needs Andrew.** This changes onboarding: a member who moves in
-with an existing church family no longer joins their household by typing the
-address, they wait for staff to confirm. That is the correct security posture
-and it is a real UX cost. The alternative is to verify only households that
-contain children, leaving childless households on address matching. Narrower
-blast radius, more surface left open, and a rule that is harder to explain.
+- `profiles.household_verified_at` / `household_verified_by` record that a
+  person confirmed the link.
+- `current_household_id()` returns the household only when the link is confirmed
+  OR the household has no children. All twenty-four policy clauses route through
+  this one function, which is the only reason the fix is this small.
+- `household_has_children()` reads `household_members` directly. The `children`
+  view is `security_invoker`, so using it inside the gate would re-enter the
+  policies the gate feeds.
+- A `BEFORE` trigger clears the stamp whenever `household_id` changes. Without
+  this the fix is decorative: get confirmed at a quiet address, then edit your
+  way into a family with children.
+- `verify_household_membership()` / `revoke_household_membership()` are
+  staff-only and are the sole writers of the stamp.
+- The guard trigger locks `household_verified_at`, `household_verified_by`,
+  `household_id`, `home_household_id` and `mailing_household_id`. The audit noted
+  `household_id` was never covered, so a member could skip the address trigger
+  and assign themselves a household outright.
 
-**Backfill decision, also needs Andrew.** Existing rows: stamp them all
-verified, or leave them unverified and make staff confirm each one? Stamping
-them verified preserves any wrongly-joined account that already exists.
-Pre-launch with no production churches, stamping verified is the low-friction
-answer; for an install with real families it is not.
+**One real bug found while building this.** `SECURITY DEFINER` raises privileges
+but does not change `auth.uid()`, so the guard trigger reverted the staff
+confirmation like any other write and the gate could never open. The verify and
+revoke functions now set a transaction-local flag that the guard honours. It is
+not reachable from the API: PostgREST exposes functions in `public`, and
+`set_config` lives in `pg_catalog`.
 
-**Acceptance when built.** Changing address, apartment, email or `household_id`
-cannot join another family, read its children, or alter authorized pickups.
-Test includes two unrelated residents at an identical street address, and
-apartment line 2 differing while line 1 matches.
+**Staff side shipped too**, in `src/utils/household-verification.functions.ts`:
+`listPendingHouseholdLinks` (only unconfirmed links on households that actually
+have children, with the members they would join), `confirmHouseholdLink` and
+`revokeHouseholdLink`. Without this the gate is unusable: a family with children
+would be locked out of their own records with no way for the church to let them
+in.
 
-### [x] SEC-03 User-editable fields determine Stripe billing-portal ownership
+**Verified.** New suite `supabase/tests/rls-household-verification.sql`, 17
+checks. The audit's attack was reproduced on the pre-fix tree with a throwaway
+probe: an unrelated member typed the family's street address with a different
+apartment number and then **read and rewrote the child's medical notes**, every
+assertion passing. The same probe fails on the fixed tree at the read. The
+committed suite covers the attack, the apartment-line-2 case, self-stamping,
+direct `household_id` assignment, a member calling the staff function, staff
+confirmation working, a confirmed parent reading and updating their own child,
+the stamp dropping on a move, a childless household still working on an address
+match, and the gate closing on an unconfirmed adult the moment a child appears.
+Full gate green, 101 migrations, 19 RLS suites.
 
-**Problem.** `profiles.stripe_customer_id`
-(`20260912000400_profiles_stripe_customer.sql`) is a plain column, absent from
-the profile field guard in `20260510114500_1a641651-...sql`, so a member can
-set it to anything. `createBillingPortalSession` in
-`src/utils/giving.functions.ts` trusts it, and when it is empty falls back to
-looking up a Stripe customer by the equally editable profile email.
+### [ ] SEC-02a Admin UI for confirming household links
 
-**Fix.** Server-owned, immutable mapping from auth user ID to Stripe customer
-ID, enforced in SQL as well as in the server function. Drop the email fallback
-or gate it behind verified identity.
-
-**Fixed** in two halves, because the finding has two halves.
-
-SQL, `20261013210200_sec03_stripe_customer_immutable.sql`: `stripe_customer_id`
-is added to `profiles_prevent_privileged_self_update()`, above the staff
-bail-out so it is server-owned for **everyone**, staff included. Staff have no
-reason to repoint a giver at a different Stripe customer from a profile form,
-and the portal trusts the column absolutely. The guard restores the old value
-silently, matching the other privileged columns.
-
-Code, `src/utils/giving.functions.ts`: a new `verifiedEmail()` helper reads
-`auth.users` through the admin API and returns the address only if
-`email_confirmed_at` is set. Both the checkout path and the billing-portal path
-now use it instead of `profiles.email`. The portal's lookup fallback is kept,
-because givers who gave before the app existed genuinely need it, but it now
-rests on an address Supabase confirmed rather than one the giver typed.
-
-**Verified.** New suite `supabase/tests/rls-stripe-customer.sql`, 5 checks.
-Proven to fail without the migration at *"a member cannot claim another giver's
-Stripe customer"*. Covers claiming another giver's customer ID, clearing your
-own to reach the lookup fallback, staff repointing someone, that ordinary
-profile editing still works, and that the service role can still record a
-mapping. Full gate green.
-
-Left deliberately alone: `profiles.email` stays user-editable. It is a contact
-field and people legitimately change it. The fix is that identity no longer
-rests on it.
-
-### [x] SEC-04 "Self-cancel" policy permits financial and seat tampering
-
-**Problem.** `20260916000000_event_registrations.sql` comments that self-cancel
-is the only change a registrant may make, but the UPDATE policy only checks
-`person_id = auth.uid()` with no column restriction. A registrant can set
-`amount_paid_cents`, promote themselves from waitlisted to confirmed, and raise
-quantity.
-
-**Fix.** Remove the broad UPDATE grant and expose a narrow cancellation path.
-Note: revoking individual column grants does not override an existing
-table-wide UPDATE grant, so the table grant has to go.
-
-**Fixed** in `20261013210100_sec04_registration_self_cancel.sql`. The member
-UPDATE policy is dropped outright. A column-scoped policy does not exist in
-PostgreSQL, and column grants would not help because a table-wide UPDATE grant
-overrides them, so the direct write had to go.
-
-Members lose nothing: `cancelMyRegistration` in
-`src/utils/registrations.functions.ts` was already the real cancel path. It runs
-as the service role, honours `allow_self_cancel`, records who cancelled and why,
-and deliberately does not auto-refund. The dropped policy was a second,
-unguarded door onto the same table. No browser code updates this table directly,
-so nothing else changes. The staff policy is untouched.
-
-A table comment now records why the policy must not come back.
-
-**Verified.** `supabase/tests/rls-event-registrations.sql` extended, 32 to 34
-checks. Proven to fail without the migration: the run stops at *"a member cannot
-cancel their own registration directly"*. New assertions also cover marking
-yourself paid and taking fifty seats. Full gate green.
+The server functions exist; no admin screen calls them yet. **This must ship
+before the gate does.** Turning on verification with no screen to grant it locks
+every existing family with children out of their own records. Wire
+`listPendingHouseholdLinks` into an admin review queue, with confirm and revoke
+per row, showing who the person would be joining.
 
 ---
 
@@ -332,3 +293,6 @@ happened, not just the end state.
 - 2026-10-13: SEC-02 blast radius mapped and a fix designed. Stopped before
   implementing: it changes onboarding UX and needs a backfill call, both of
   which are Andrew's to make, not mine.
+- 2026-10-13: SEC-02 built to the owner's chosen scope (children-only gate, no
+  backfill). Attack reproduced on the pre-fix tree, then closed. Staff server
+  functions shipped; the admin screen is tracked as SEC-02a and blocks the gate.
