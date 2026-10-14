@@ -1,0 +1,229 @@
+# Launch readiness tracker
+
+Working tracker for the pre-release audit fixes. **This file is the handoff
+document.** If this session dies, another agent should be able to read this
+file, run `git log` on the working branch, and continue without re-deriving
+anything.
+
+- **Source audit:** Codex pre-release technical audit, October 13 2026, against
+  commit `6f8a79326a07d7b7fc672ab4e2bb20aa9cc62b3a` on `main`.
+- **Working branch:** `security/launch-readiness` (single branch, one commit per
+  finding, one PR). A single branch was chosen deliberately: the fixes are
+  small, they all gate the same launch decision, and separate branches would
+  make this tracker conflict on every merge.
+- **PR:** _(link added once opened)_
+- **Last updated:** 2026-10-13, after step 0.
+
+## Status legend
+
+`[ ]` not started · `[~]` in progress · `[x]` done and verified · `[!]` blocked
+
+## Ground rules for whoever picks this up
+
+1. Every finding gets its own commit, prefixed with the finding ID
+   (`SEC-01: ...`). This keeps the PR reviewable finding by finding.
+2. Gate before claiming any item done, per `CLAUDE.md`:
+   `npm run typecheck && npm run lint && npm test`.
+3. New SQL goes in a **new** migration file. Never edit a migration that has
+   already shipped: churches have applied it and Supabase tracks history by
+   version.
+4. Update this file in the same commit as the fix it describes. Record what was
+   verified, not just what was changed.
+5. Findings verified against the real Supabase privilege model, not only the
+   repo's `scripts/db/supabase-shim.sql`. The shim models platform defaults but
+   is not authoritative.
+
+## The core lesson from this audit
+
+Two mistakes repeat across almost every finding:
+
+- **Row-level checks with no column-level checks.** A policy proves *which row*
+  you may touch and then lets you write *any column* in it.
+- **Self-reported data treated as proof of relationship.** An address you typed,
+  an email you typed, a customer ID you typed.
+
+Any new fix should be checked against both.
+
+---
+
+## P0: must ship before any church touches this
+
+### [ ] SEC-01 Email queue RPCs reachable by `anon` and `authenticated`
+
+**Problem.** `supabase/migrations/20260509015021_email_infra.sql` creates four
+`SECURITY DEFINER` functions (`enqueue_email`, `read_email_batch`,
+`delete_email`, `move_to_dlq`) and revokes them `FROM PUBLIC`. On a real
+Supabase project that revoke is not enough: Supabase sets
+`ALTER DEFAULT PRIVILEGES ... GRANT ALL ON FUNCTIONS TO anon, authenticated,
+service_role`, which is an *explicit* grant to those roles, and revoking from
+`PUBLIC` does not remove explicit role grants. The auth email queue holds
+rendered password-reset and confirmation links, so this is an account-takeover
+path, plus email injection and queue disruption.
+
+Confirmed: no migration anywhere in the repo revokes anything from
+`authenticated`.
+
+**Fix.** New migration revoking all four functions from `PUBLIC, anon,
+authenticated` and granting only `service_role`. Also sweep every other
+`SECURITY DEFINER` function in `public` for the same gap.
+
+**Acceptance.** `anon` and an ordinary authenticated member cannot execute any
+of the four. The worker still processes a queued email.
+
+### [ ] SEC-02 A self-edited address grants access to another family's children
+
+**Problem.** `profiles_assign_household()`
+(`20260509030928_973e8649-...sql`) assigns `home_household_id` by matching a
+user-entered address normalized from line1/city/state/postal. Apartment line 2
+is dropped. The `household_members` policy
+(`20260628051038_household_members.sql`) is `FOR ALL` keyed on
+`current_household_id()`. So typing a neighbour's street address joins you to
+their household with read *and write* on their members, including children's
+records, authorized pickups and restricted pickups. `household_id` is also not
+covered by the profile field guard, so it can be set directly.
+
+**This is the finding that should stop the launch.** It needs no attacker
+skill.
+
+**Fix.** Address match must stop being an authorization decision. Household
+membership needs an explicit, staff- or server-established link. Address
+matches become staff-facing suggestions only.
+
+**Acceptance.** Changing address, apartment, email or `household_id` cannot
+join another family, read its children, or alter authorized pickups. Test
+includes two unrelated residents at an identical street address.
+
+### [ ] SEC-03 User-editable fields determine Stripe billing-portal ownership
+
+**Problem.** `profiles.stripe_customer_id`
+(`20260912000400_profiles_stripe_customer.sql`) is a plain column, absent from
+the profile field guard in `20260510114500_1a641651-...sql`, so a member can
+set it to anything. `createBillingPortalSession` in
+`src/utils/giving.functions.ts` trusts it, and when it is empty falls back to
+looking up a Stripe customer by the equally editable profile email.
+
+**Fix.** Server-owned, immutable mapping from auth user ID to Stripe customer
+ID, enforced in SQL as well as in the server function. Drop the email fallback
+or gate it behind verified identity.
+
+**Acceptance.** Raw PostgREST writes cannot change the mapping; knowing another
+donor's email or customer ID cannot produce their portal URL.
+
+### [ ] SEC-04 "Self-cancel" policy permits financial and seat tampering
+
+**Problem.** `20260916000000_event_registrations.sql` comments that self-cancel
+is the only change a registrant may make, but the UPDATE policy only checks
+`person_id = auth.uid()` with no column restriction. A registrant can set
+`amount_paid_cents`, promote themselves from waitlisted to confirmed, and raise
+quantity.
+
+**Fix.** Remove the broad UPDATE grant and expose a narrow cancellation path.
+Note: revoking individual column grants does not override an existing
+table-wide UPDATE grant, so the table grant has to go.
+
+**Acceptance.** A registrant cannot change payment amount, status, ticket or
+event identifiers, or seat count. Cancellation still works.
+
+---
+
+## P1: security and integrity
+
+### [ ] SEC-05 First-owner access goes to whoever claims first
+
+`claim_owner_access` (`20260619000000_claim_owner_access.sql`) checks that no
+superadmin exists but not that the caller is the intended installer.
+`scripts/setup.mjs` deploys before the owner step and treats an already-claimed
+install as success. Needs a single-use installation secret or a privileged
+bootstrap before public access, plus verification of the expected owner.
+
+### [ ] SEC-06 Suspension does not revoke backend authorization
+
+`src/hooks/useAuth.tsx` signs suspended users out in the UI, but
+`src/integrations/supabase/auth-middleware.ts` validates JWT claims without
+checking suspension, and `is_staff` stays true. Needs an active-account check
+in backend authorization and in the RLS helpers, plus session revocation.
+
+### [ ] SEC-07 Directory address privacy preference bypassed
+
+`src/utils/directory.functions.ts` honours `share_address_in_directory` for one
+field while always returning `household_address`. `households.functions.ts`
+needs matching enforcement. Must hold for raw JSON responses, not just the UI.
+
+---
+
+## P1: payments and events
+
+### [ ] PAY-01 Paid events can register for free with no ticket
+
+`startRegistration` in `src/utils/registrations.functions.ts`: `ticket_type_id`
+is nullable, price falls to zero, and the handler takes the free branch even
+when `requires_payment` is true. The same entrypoint reads `context.userId`
+with no auth middleware populating it.
+
+### [ ] PAY-02 Capacity, holds and payment confirmation are not atomic
+
+Capacity checked separately from insert, so two buyers can take the last seat.
+Checkout created before the local hold. Hold expiry not aligned with Stripe
+Checkout expiry. Cleanup can delete a hold before a late payment lands.
+
+### [ ] PAY-03 Donation webhooks acknowledge failed writes
+
+`src/routes/api/public/stripe-webhook.ts` ignores Supabase insert errors and
+can return 200 without storing the gift. Needs an idempotent provider-event
+ledger and retryable errors on durable-write failure.
+
+---
+
+## P1: setup and operations
+
+### [ ] SETUP-01 Two migrations share version `20260916000000`
+
+`20260916000000_drop_site_previews.sql` and
+`20260916000000_event_registrations.sql`. Supabase tracks applied migrations by
+version, so `supabase db push` on a fresh install may conflict or skip work.
+Renaming needs a repair note for anyone who has already applied them.
+
+### [ ] SETUP-02 Preferred setup path leaves example-domain links
+
+`src/config/church.config.ts` still carries `gracecommunity.example.org`;
+`SITE_URL` in `src/lib/seo.ts` derives from it. `scripts/setup.mjs` sets
+`PUBLIC_SITE_URL` and database settings but never updates the static config, so
+invitation, child-link, receipt and SEO paths can emit the example domain.
+
+### [ ] OPS-01 Backups can be incomplete, restores can make private buckets public
+
+`scripts/backup.mjs`: storage listing stops at 1,000 items per prefix with no
+pagination; listing and download failures do not fail the run; restore logs
+upload failures and exits 0; a missing bucket is recreated with `public: true`.
+The dump uses `--no-privileges`, so grants are not preserved and must be
+reconstructed.
+
+---
+
+## Release housekeeping
+
+### [ ] REL-01 AGPL dependency in an MIT project
+
+`ua-parser-js` resolves to 2.0.10, licensed AGPL-3.0-or-later, used by the QR
+redirect route `src/routes/r.$slug.tsx`. Upstream licenses v1 as MIT and v2 as
+AGPL/commercial. Replace it or resolve the obligation deliberately. The repo's
+own MIT LICENSE does not override a dependency's terms.
+
+### [ ] REL-02 Assurance gap
+
+Dependency advisories (brace-expansion, miniflare, sharp, source-map-js,
+undici, ws) need reachability triage rather than blanket treatment. Add
+database authorization tests to required CI. `main` was unprotected at audit
+time. Scan full git history for credentials and real donor or family data
+before public release, and rotate anything found.
+
+---
+
+## Work log
+
+Append one line per working session so the next agent can see the shape of what
+happened, not just the end state.
+
+- 2026-10-13: Tracker created. Audit findings independently verified against the
+  code for SEC-01, SEC-02, SEC-03, SEC-04, SETUP-01 and REL-01. Branch
+  `security/launch-readiness` opened off `6f8a793`.
