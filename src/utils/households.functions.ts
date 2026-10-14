@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "./admin.server";
+import { canSeeHouseholdAddress } from "@/lib/directory-privacy";
 
 export interface DirectoryMember {
   id: string;
@@ -17,7 +18,13 @@ export interface DirectoryHousehold {
   members: DirectoryMember[];
 }
 
-async function isEligible(userId: string): Promise<boolean> {
+/**
+ * Staff see the directory for operational reasons and are not bound by a
+ * member's display preference. Returned separately from eligibility so the
+ * address rules below can tell "may see the directory" from "may see every
+ * address in it" (SEC-07).
+ */
+async function viewerContext(userId: string): Promise<{ eligible: boolean; isStaff: boolean }> {
   const [{ data: roles }, { data: profile }] = await Promise.all([
     supabaseAdmin.from("user_roles").select("role").eq("user_id", userId),
     supabaseAdmin
@@ -29,16 +36,21 @@ async function isEligible(userId: string): Promise<boolean> {
   const staff = (roles ?? []).some(
     (r: { role: string }) => r.role === "admin" || r.role === "leader",
   );
-  if (staff) return true;
-  if (!profile) return false;
-  return profile.affiliation === "member" && !profile.is_suspended && profile.archived_at === null;
+  if (staff) return { eligible: true, isStaff: true };
+  if (!profile) return { eligible: false, isStaff: false };
+  return {
+    eligible:
+      profile.affiliation === "member" && !profile.is_suspended && profile.archived_at === null,
+    isStaff: false,
+  };
 }
 
 export const getHouseholdsDirectory = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
-    if (!(await isEligible(userId))) {
+    const { eligible, isStaff: viewerIsStaff } = await viewerContext(userId);
+    if (!eligible) {
       throw new Error("Forbidden");
     }
 
@@ -49,10 +61,26 @@ export const getHouseholdsDirectory = createServerFn({ method: "GET" })
     const { data: profiles } = await supabaseAdmin
       .from("profiles")
       .select(
-        "id, first_name, last_name, affiliation, photo_url, is_suspended, household_id, archived_at",
+        "id, first_name, last_name, affiliation, photo_url, is_suspended, household_id, archived_at, share_address_in_directory",
       )
       .not("household_id", "is", null)
       .is("archived_at", null);
+
+    // SEC-07: this listing returned every household's address to any eligible
+    // member, with no reference to the directory privacy setting at all. A
+    // checkbox that the household view ignores is not a privacy control.
+    //
+    // One household, one address, several residents. It is only shown when
+    // EVERY member on it has opted in: an address cannot be disclosed over one
+    // resident's objection just because a housemate agreed. Staff keep the
+    // operational view.
+    const sharePrefsByHousehold = new Map<string, boolean[]>();
+    for (const p of profiles ?? []) {
+      if (!p.household_id) continue;
+      const list = sharePrefsByHousehold.get(p.household_id) ?? [];
+      list.push(Boolean(p.share_address_in_directory));
+      sharePrefsByHousehold.set(p.household_id, list);
+    }
 
     const byHousehold = new Map<string, DirectoryMember[]>();
     for (const p of profiles ?? []) {
@@ -72,7 +100,12 @@ export const getHouseholdsDirectory = createServerFn({ method: "GET" })
     const result: DirectoryHousehold[] = (households ?? [])
       .map((h) => ({
         id: h.id,
-        address_display: h.address_display,
+        address_display: canSeeHouseholdAddress({
+          viewerIsStaff,
+          memberSharePreferences: sharePrefsByHousehold.get(h.id) ?? [],
+        })
+          ? h.address_display
+          : null,
         members: (byHousehold.get(h.id) ?? []).sort(
           (a, b) =>
             (a.last_name ?? "").localeCompare(b.last_name ?? "") ||

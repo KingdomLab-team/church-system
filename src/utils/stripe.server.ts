@@ -255,6 +255,11 @@ export interface RegistrationCheckoutParams {
   customerEmail?: string;
   clientReferenceId?: string;
   /**
+   * When the checkout session should stop working, matched to the seat hold so
+   * Stripe cannot take money for a place that has already gone back (PAY-02).
+   */
+  expiresAt?: Date;
+  /**
    * Echoed back on the webhook. Kept SMALL on purpose: Stripe caps metadata at
    * 500 characters per value and 50 keys, so the full registration payload
    * lives in `event_registration_holds` and only the hold's id travels here.
@@ -291,6 +296,14 @@ export async function createRegistrationCheckout(
   };
   if (p.customerEmail) body.customer_email = p.customerEmail;
   if (p.clientReferenceId) body.client_reference_id = p.clientReferenceId;
+  // PAY-02: the session dies with the hold, so Stripe cannot take money for a
+  // seat that went back on the shelf. Stripe requires at least 30 minutes from
+  // now, which is also the hold length, so a hold shortened below that would be
+  // rejected; clamp rather than fail a registration over a config change.
+  if (p.expiresAt) {
+    const minimum = Math.floor(Date.now() / 1000) + 30 * 60;
+    body.expires_at = Math.max(Math.floor(p.expiresAt.getTime() / 1000), minimum);
+  }
 
   try {
     const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {

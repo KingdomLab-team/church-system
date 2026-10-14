@@ -69,9 +69,62 @@ Auth users are part of the dump (the `auth` schema), so logins carry over
 when restoring into a project with the same JWT secret; into a brand-new
 project, people use "Forgot password" once.
 
+### Permissions do not come back with the data
+
+The dump is taken with `--no-privileges`, so grants, RLS policies and
+function permissions are **not** in `db.sql`. The data comes back without
+the rules that protect it. Re-apply the migrations after loading the dump:
+
+```
+npx supabase db push
+```
+
+Then check it actually took, because a restored database that loads cleanly
+and protects nothing looks exactly like a successful restore:
+
+- sign in as an ordinary member and confirm they cannot see another
+  family's children, another member's giving, or the admin area;
+- confirm private storage buckets are still private (below).
+
+### Buckets are restored private unless the backup says otherwise
+
+`manifest.json` records each bucket's visibility, and `--upload-storage`
+recreates missing buckets exactly as they were. A backup taken before that
+was recorded has no bucket metadata, so any bucket it has to create is made
+**private** and the script says so. Check visibility in Supabase afterwards
+and open up only the buckets that were public (normally just site assets,
+never anything holding photos of children).
+
+### A failed restore exits non-zero
+
+If any file cannot be decrypted or uploaded, the script prints each failure
+and exits 1. Do not treat a restore that printed errors as finished, whatever
+the file count said.
+
 ## Drills
 
 Restore a backup into a throwaway project at least once a year and open the
 admin. A backup that has never been restored is a hope, not a backup. After
 a handoff (see [`HANDOFF.md`](HANDOFF.md)), rotate `BACKUP_PASSPHRASE` and
 take a fresh backup, since the old owner may hold earlier ones.
+
+A drill that only counts rows proves very little. Work through all of this:
+
+1. **More than 1,000 files in one bucket.** Storage listing is paged; a
+   church with a few years of photos is well past that. Count the files in
+   the bucket and in `manifest.json` and make sure they agree.
+2. **A private file.** Restore a bucket holding a child's photo and confirm
+   it is still private afterwards, by opening its public URL and getting a
+   refusal.
+3. **A failure you caused on purpose.** Corrupt one `.enc` file and re-run
+   the restore. It must exit non-zero and name the file.
+4. **Permissions.** As above: re-apply migrations, then sign in as an
+   ordinary member and try to reach what they should not.
+5. **Auth.** Confirm people can sign in (or reset), not just that rows for
+   them exist.
+
+`manifest.json` carries `storage_complete` and `storage_failures`. If
+`storage_complete` is `false`, that backup is partial and the failures are
+listed. The backup script exits non-zero in that case, so a scheduled job
+fails visibly rather than reporting success every night with less and less
+in it.

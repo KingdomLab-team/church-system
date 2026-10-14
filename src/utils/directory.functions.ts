@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { canSeeMemberAddress } from "@/lib/directory-privacy";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "./admin.server";
 
@@ -159,7 +160,10 @@ export const getMemberDirectory = createServerFn({ method: "GET" })
     const entries: DirectoryEntry[] = candidates.map((p) => {
       const showPhone = v.isStaff || p.share_phone_in_directory;
       const showEmail = v.isStaff || p.share_email_in_directory;
-      const showAddress = v.isStaff || p.share_address_in_directory;
+      const showAddress = canSeeMemberAddress({
+        viewerIsStaff: v.isStaff,
+        subjectSharesAddress: p.share_address_in_directory,
+      });
       return {
         id: p.id,
         first_name: p.first_name,
@@ -167,7 +171,12 @@ export const getMemberDirectory = createServerFn({ method: "GET" })
         affiliation: p.affiliation,
         photo_url: p.photo_url,
         is_staff: staffIds.has(p.id),
-        household_address: p.household_id ? (householdMap.get(p.household_id) ?? null) : null,
+        // SEC-07: this used to be returned unconditionally while `address`
+        // below honoured the checkbox. A household address IS the person's
+        // address, so a member who turned address sharing off still had their
+        // street printed in the directory. Both fields answer to the same flag.
+        household_address:
+          showAddress && p.household_id ? (householdMap.get(p.household_id) ?? null) : null,
         sunday_school_class: p.sunday_school_program_id
           ? (ssMap.get(p.sunday_school_program_id) ?? null)
           : null,

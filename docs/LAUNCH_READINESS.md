@@ -12,9 +12,9 @@ anything.
   small, they all gate the same launch decision, and separate branches would
   make this tracker conflict on every merge.
 - **PR:** https://github.com/KingdomLab-team/church-system/pull/1 (draft)
-- **Last updated:** 2026-10-13. All four P0s on `main`. SEC-02a, SETUP-01,
-  SETUP-02 and REL-01 in review on
-  `security/sec-02a-household-review`.
+- **Last updated:** 2026-10-13. All four P0s on `main`. PRs #3-#7 in review.
+  REL-02 on `rel/rel-02-assurance`, stacked on PR #7. Every audit finding is
+  now addressed except SEC-05 and PAY-01a, which need Andrew.
 
 ## Status legend
 
@@ -212,41 +212,188 @@ superadmin exists but not that the caller is the intended installer.
 install as success. Needs a single-use installation secret or a privileged
 bootstrap before public access, plus verification of the expected owner.
 
-### [ ] SEC-06 Suspension does not revoke backend authorization
+### [x] SEC-06 Suspension does not revoke backend authorization
 
-`src/hooks/useAuth.tsx` signs suspended users out in the UI, but
-`src/integrations/supabase/auth-middleware.ts` validates JWT claims without
-checking suspension, and `is_staff` stays true. Needs an active-account check
-in backend authorization and in the RLS helpers, plus session revocation.
+**Fixed** at both layers.
 
-### [ ] SEC-07 Directory address privacy preference bypassed
+SQL, `20261013230000_sec06_suspension_revokes_access.sql`: `has_role()`,
+`is_staff()` and `is_superadmin()` now join `profiles` and return false for a
+suspended or archived account. `current_household_id()` gets the same treatment,
+carrying the SEC-02 verification rule forward unchanged, so a suspended member
+cannot keep reaching their household's children through PostgREST. Every
+household, giving, check-in and admin policy in the schema goes through one of
+these four functions, which is why this is a small diff.
 
-`src/utils/directory.functions.ts` honours `share_address_in_directory` for one
-field while always returning `household_address`. `households.functions.ts`
-needs matching enforcement. Must hold for raw JSON responses, not just the UI.
+The role row is deliberately kept. Suspension revokes authority; it does not
+quietly delete the record of who held it. The INNER JOIN also means a role row
+with no profile grants nothing.
+
+Server, `src/integrations/supabase/auth-middleware.ts`: a valid token is not an
+active account. The middleware now reads the caller's own profile (readable by
+its owner under RLS, so no service-role key) and rejects a suspended or archived
+one. A failed read is treated as suspended rather than waved through, because
+this check exists for the case where someone has been removed from a position of
+trust.
+
+That file carried a "automatically generated, do not edit" header. Nothing in
+the repo generates it; the header is left over from scaffolding and has been
+corrected.
+
+**Verified.** New suite `supabase/tests/rls-suspension.sql`, 12 checks. Proven
+to fail without the migration at *"a suspended admin is no longer staff"*.
+Covers a baseline where the roles do work, so a pass cannot be the helper
+returning false for everyone; direct queries with a token still in hand;
+archiving; family access; and reinstatement, because a suspension you cannot
+undo is its own outage.
+
+### [x] SEC-07 Directory address privacy preference bypassed
+
+**Fixed**, and the underlying cause was two code paths disagreeing rather than
+one missing check.
+
+`directory.functions.ts` honoured the setting for `address` and returned
+`household_address` unconditionally right beside it. A household address IS the
+person's address, so a member who turned sharing off still had their street in
+the directory. `households.functions.ts` never consulted the setting at all and
+returned every household's address to any eligible member.
+
+The rule now lives once, in `src/lib/directory-privacy.ts`, and both views call
+it. A household address is shown to non-staff only when EVERY member on it has
+opted in: one address, several residents, and a housemate cannot consent on
+someone else's behalf. A household with no profiles counts as nobody having
+consented. Staff keep the operational view, since a display preference is not an
+access boundary against the church office.
+
+Both fixes are in the server functions, so they hold for raw JSON responses and
+not only the UI.
+
+**Verified.** 7 new unit tests, including the case the whole fix is about: one
+resident opting out hides the address from everyone. 605 tests total.
 
 ---
 
 ## P1: payments and events
 
-### [ ] PAY-01 Paid events can register for free with no ticket
+### [x] PAY-01 Paid events can register for free with no ticket
 
-`startRegistration` in `src/utils/registrations.functions.ts`: `ticket_type_id`
-is nullable, price falls to zero, and the handler takes the free branch even
-when `requires_payment` is true. The same entrypoint reads `context.userId`
-with no auth middleware populating it.
+**Fixed.** New `chooseTicket()` in `src/lib/registrations.ts`, called by
+`startRegistration`. A paid event with no ticket chosen is refused outright.
 
-### [ ] PAY-02 Capacity, holds and payment confirmation are not atomic
+The shape of the bug is worth keeping in mind: the posted *price* was never
+trusted (there is a comment in the handler saying so), but the posted *absence
+of a ticket* was, and the price is derived from the ticket. Omitting it priced
+the registration at zero and the free branch ran: a confirmed place at a paid
+camp with nothing owed and nothing paid.
 
-Capacity checked separately from insert, so two buyers can take the last seat.
-Checkout created before the local hold. Hold expiry not aligned with Stripe
-Checkout expiry. Cleanup can delete a hold before a late payment lands.
+A free place on a paid event stays possible, because churches really do offer
+them. It just has to be declared as a zero-priced ticket rather than inferred
+from a missing one. Promo codes still reduce a real ticket to nothing through
+`priceRegistration`, untouched.
 
-### [ ] PAY-03 Donation webhooks acknowledge failed writes
+The same lookup also ignored `is_active` and the availability window, so an
+archived ticket type or a lapsed early-bird price still priced a registration.
+`chooseTicket` checks both.
 
-`src/routes/api/public/stripe-webhook.ts` ignores Supabase insert errors and
-can return 200 without storing the gift. Needs an idempotent provider-event
-ledger and retryable errors on durable-write failure.
+**Still open, carried to its own item:** the audit also noted `startRegistration`
+reads `context.userId` with no auth middleware populating it. That is a separate
+change (optional authentication for a public/member mixed entrypoint) and is
+tracked as PAY-01a below.
+
+**Verified.** 8 new unit tests including the exact bug, the archived ticket, the
+lapsed early-bird, the not-yet-open ticket, and the declared free ticket still
+working. 613 tests.
+
+### [ ] PAY-01a `startRegistration` has no middleware to populate `context.userId`
+
+Noted by the audit alongside PAY-01. The handler reads `context.userId` to
+decide member eligibility, but nothing populates it, so a members-only event
+refuses a signed-in member as "sign-in-required". Needs verified optional
+authentication: a public event must still accept a guest, so
+`requireSupabaseAuth` cannot simply be added. Needs an end-to-end browser test,
+which this environment cannot run.
+
+### [x] PAY-02 Capacity, holds and payment confirmation are not atomic
+
+**Fixed.** Four separate problems in one flow.
+
+**The capacity race.** `event_seats_taken()` was called, weighed in application
+code, and a row inserted afterwards. Two people clicking at once both read "one
+seat left" and both got it. `claim_event_hold()` and
+`claim_free_registration_seat()` now take a row lock on the event's settings row
+and count inside it. The settings row is the natural lock: one per event, and
+every seat for that event is counted through it.
+
+**The order was backwards.** The handler's own comment said the hold is created
+before the Stripe session "so the seat is reserved the moment the person
+commits". The code did the opposite. A failed hold insert left the person with a
+live checkout URL for a seat nobody held; paying it took their money with no
+place booked. The hold is now created first, which needed
+`stripe_checkout_session_id` to become nullable (it does not exist until Stripe
+has been called). A hold whose checkout fails is released at once.
+
+**Expiry was not aligned.** The Stripe session now carries `expires_at` matched
+to the hold, clamped to Stripe's 30-minute minimum, so Stripe cannot take money
+for a seat that went back on the shelf.
+
+**The sweep deleted the payload.** The hold carries the ONLY copy of the
+registration payload (Stripe metadata caps at 500 characters). Deleting an
+expired hold meant a late payment had nothing to build a registration from:
+money taken, no place booked, no record of what was asked for. Holds are now
+*released* — the seat returns immediately, the payload survives — and
+`purge_released_event_holds()` deletes them after a fortnight, past any bank
+transfer or dispute. The webhook also falls back to the `hold_id` in Stripe
+metadata, so a hold that never got stamped with a session id is still findable.
+
+Seat counting now ignores released holds and treats an expired one as released
+immediately, so capacity never depends on a cron job being punctual.
+
+**One real bug found while building this:** `claim_free_registration_seat` has
+an OUT parameter named `waitlist_position`, and an unqualified reference to the
+column of the same name inside the body is ambiguous. Caught by the new suite.
+
+**Known remaining narrowness, deliberately not closed:** PostgREST runs each RPC
+in its own transaction, so the free-registration claim returns its decision and
+releases the lock before the application inserts the row. That window is now
+microseconds rather than a Stripe round trip. Closing it entirely means moving
+the whole registration insert into SQL, attendees and promo bookkeeping
+included. Recorded in the migration so nobody rediscovers it.
+
+**Verified.** New suite `supabase/tests/rls-event-capacity.sql`, 17 checks,
+which fails without the migration. Covers the third buyer being refused when two
+live holds fill the event, a family of four refused outright at a three-seat
+event rather than two of them getting in, an expired hold ceasing to count
+before the sweep runs, a released hold keeping its payload, purge sparing a
+recent release, waitlist positions, and an uncapped event taking everyone.
+
+### [x] PAY-03 Donation webhooks acknowledge failed writes
+
+**Fixed** in two parts, because the audit found two problems in one function.
+
+Code: `record()` destructured only `data` from the insert, so an insert that
+failed looked exactly like one that succeeded and the handler returned 200.
+Stripe does not retry a 200, so the money was taken and the church had no record
+of it. Both the lookup and the insert errors now throw; the existing outer catch
+returns 500 and Stripe retries.
+
+SQL, `20261013240000_pay03_donation_idempotency.sql`: deduplication was
+read-then-write, which is a race. Two deliveries of the same event could both
+read "nothing there" and both insert, putting one gift on a giving statement
+twice. A partial unique index on `stripe_payment_intent_id` makes the second
+insert fail, and the handler treats `23505` as already-recorded. Partial because
+hand-entered gifts (cash, cheques) have no payment intent and are genuinely
+distinct rows.
+
+The migration refuses to run if duplicates already exist, naming the count and
+the query to find them, rather than silently failing on index creation.
+Duplicated gifts in the books are a decision for a person.
+
+A receipt that fails still does not fail the webhook: the gift is already
+safely recorded at that point, and retrying would duplicate a write that
+succeeded.
+
+**Verified.** New suite `supabase/tests/rls-donation-idempotency.sql`, 5 checks.
+Proven to fail without the migration at *"the same payment intent cannot be
+recorded twice (statement was allowed)"*.
 
 ---
 
@@ -286,13 +433,48 @@ still naming itself `*.example.org`.
 **Verified.** New test asserts the two env names never drift apart, which is the
 failure that caused this. 588 tests, production build clean.
 
-### [ ] OPS-01 Backups can be incomplete, restores can make private buckets public
+### [x] OPS-01 Backups can be incomplete, restores can make private buckets public
 
-`scripts/backup.mjs`: storage listing stops at 1,000 items per prefix with no
-pagination; listing and download failures do not fail the run; restore logs
-upload failures and exits 0; a missing bucket is recreated with `public: true`.
-The dump uses `--no-privileges`, so grants are not preserved and must be
-reconstructed.
+**Fixed.** Four problems, and the common thread is that every one of them
+failed *quietly*.
+
+**Listing stopped at 1,000 per prefix.** A church with a few years of photos
+backed up the first thousand of them and the run reported success. Now paged to
+the end.
+
+**Failures did not fail the run.** A listing or download error was printed and
+forgotten, and the script exited 0, so a nightly job reported success with less
+and less in it. Failures are now collected, written into `manifest.json` as
+`storage_complete` and `storage_failures`, and the script exits non-zero. The
+partial files are kept, because some data beats none as long as nobody is told
+it is a complete backup.
+
+**Restore made private buckets public.** A missing bucket was recreated with
+`public: true`, including buckets holding photographs of children. Bucket
+visibility and limits are now recorded in the manifest and restored as they
+were. With no recorded metadata (an older backup) a created bucket is
+**private**, and the script says so: being wrong in the private direction is
+recoverable, the other way is not.
+
+**Restore exited 0 after failures.** It now prints each failure and exits 1.
+
+**`--no-privileges` left as it is.** Grants and RLS genuinely are not in the
+dump, and that is the right call: they belong to the migrations, which are the
+source of truth. What was missing was anyone saying so. `docs/BACKUPS.md` now
+has a section on it, and both the backup and the restore print a reminder.
+
+**Verified.** `scripts/backup.lib.mjs` holds the paging and bucket-visibility
+logic so the shipped code is the tested code; 10 tests cover paging past 1,000,
+the off-by-one when the total is an exact multiple of the page size, an empty
+bucket, a mid-listing failure being reported rather than swallowed, and
+bucket visibility defaulting to private for anything that is not exactly
+`true`. 623 tests.
+
+`docs/BACKUPS.md` now specifies a drill worth running: more than 1,000 files in
+one bucket, a private child photo that must still be private afterwards, a
+deliberately corrupted file that must make the restore exit non-zero,
+permissions checked by signing in as an ordinary member, and auth actually
+working rather than just rows existing.
 
 ---
 
@@ -319,13 +501,48 @@ the ABSENCE of "Mobile", an iPhone contains "like Mac OS X", Android contains
 "Linux", and a Chromebook is Linux-adjacent. Junk and empty agents return
 desktop/null rather than throwing. 598 tests, build clean.
 
-### [ ] REL-02 Assurance gap
+### [x] REL-02 Assurance gap
 
-Dependency advisories (brace-expansion, miniflare, sharp, source-map-js,
-undici, ws) need reachability triage rather than blanket treatment. Add
-database authorization tests to required CI. `main` was unprotected at audit
-time. Scan full git history for credentials and real donor or family data
-before public release, and rotate anything found.
+**Database authorization tests are now in CI**, which was the important half.
+`.github/workflows/ci.yml` gained a `db-verify` job running `npm run db:verify`:
+all 104 migrations applied in order, then all 22 RLS suites.
+
+This matters more than the advisories. Those suites are the proof that a member
+cannot read another family's children, that a suspended admin is no longer
+staff, that a registrant cannot set their own price. **None of it ran in CI**,
+so every guarantee this audit work added could have been quietly removed by a
+later change with the build still green. `ubuntu-latest` ships the PostgreSQL
+server binaries `verify-db.mjs` looks for, so there is no service container and
+nothing to install.
+
+**Dependency advisories triaged by reachability**, as the audit asked, rather
+than by severity label. 14 advisories, and the headline "high" ones are not in
+the deployed artifact at all:
+
+| Advisory | In production tree? | Reachable? |
+|---|---|---|
+| brace-expansion, miniflare, sharp, undici, ws | **No** — dev/build only | Not in the deployed function |
+| source-map-js (high) | Yes, via `sanitize-html` → `postcss` | No. `postcss` pulls it only when generating source maps, which `sanitize-html` never asks for |
+| esbuild (low) | Yes, via `vite` | No. The advisory is the dev server on Windows; production runs a built artifact |
+| dompurify (low) | Yes, via `jspdf` | No. `jspdf` uses it only in `.html()`, which this codebase never calls — PDFs are built from text primitives in `sermon-notes-pdf.ts` and `giving-statement-pdf.ts` |
+
+`npm audit fix` crashes on this tree (an npm bug, `Cannot read properties of
+null (reading 'edgesOut')`) and nothing was changed by it. Nothing was
+force-upgraded either: a blind major bump across a build toolchain to clear
+advisories that do not reach production is more likely to break a church's
+install than to protect it. Re-triage when a dependency moves for its own
+reasons.
+
+**Not done, and not mine to do:**
+
+- **Branch protection on `main`.** A GitHub repository setting, not a code
+  change. With the `db-verify` job now existing, make both `verify` and
+  `db-verify` required status checks.
+- **Full git-history secret scan.** This clone is shallow (`--depth 1`), so
+  history was never fetched and has not been scanned. Run a scanner over the
+  full history before public release and rotate anything it finds. A pattern
+  scan of the current tree turned up no private keys or live-provider secrets,
+  which says nothing about history.
 
 ---
 
@@ -353,3 +570,15 @@ happened, not just the end state.
   a screen to confirm families with children.
 - 2026-10-13: SETUP-01, SETUP-02 and REL-01 done. Remaining: SEC-05 to SEC-07,
   PAY-01 to PAY-03, OPS-01, REL-02.
+- 2026-10-13: SEC-06 and SEC-07 fixed and regression-tested. SEC-05 is the last
+  open security finding; it needs a bootstrap-secret design call.
+- 2026-10-13: PAY-01 and PAY-03 fixed and regression-tested. PAY-02 (capacity
+  atomicity) is next; PAY-01a and SEC-05 need input.
+- 2026-10-13: PAY-02 fixed and regression-tested. Remaining: OPS-01, REL-02,
+  and PAY-01a and SEC-05, which need Andrew.
+- 2026-10-13: OPS-01 fixed and tested. Only REL-02 left of the items that need
+  nobody; SEC-05 and PAY-01a still need Andrew.
+- 2026-10-13: REL-02 done. db:verify now runs in CI, which is the first time
+  the RLS suites have been enforced. Advisories triaged by reachability: none
+  of the production ones is reachable. Branch protection and a history secret
+  scan are left for Andrew; neither is a code change.
