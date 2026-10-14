@@ -3533,6 +3533,8 @@ export type Database = {
           home_postal_code: string | null;
           home_state: string | null;
           household_id: string | null;
+          household_verified_at: string | null;
+          household_verified_by: string | null;
           id: string;
           instagram_url: string | null;
           interests: string | null;
@@ -3592,6 +3594,8 @@ export type Database = {
           home_postal_code?: string | null;
           home_state?: string | null;
           household_id?: string | null;
+          household_verified_at?: string | null;
+          household_verified_by?: string | null;
           id: string;
           instagram_url?: string | null;
           interests?: string | null;
@@ -3651,6 +3655,8 @@ export type Database = {
           home_postal_code?: string | null;
           home_state?: string | null;
           household_id?: string | null;
+          household_verified_at?: string | null;
+          household_verified_by?: string | null;
           id?: string;
           instagram_url?: string | null;
           interests?: string | null;
@@ -3703,6 +3709,13 @@ export type Database = {
             columns: ["household_id"];
             isOneToOne: false;
             referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "profiles_household_verified_by_fkey";
+            columns: ["household_verified_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
           {
@@ -5534,10 +5547,6 @@ export type Database = {
           queue_name: string;
         }[];
       };
-      ensure_email_worker_cron: {
-        Args: { worker_token: string; worker_url: string };
-        Returns: Json;
-      };
       email_worker_cron_status: {
         Args: Record<PropertyKey, never>;
         Returns: Json;
@@ -5545,6 +5554,10 @@ export type Database = {
       enqueue_email: {
         Args: { payload: Json; queue_name: string };
         Returns: number;
+      };
+      ensure_email_worker_cron: {
+        Args: { worker_token: string; worker_url: string };
+        Returns: Json;
       };
       event_seats_taken: { Args: { _settings_id: string }; Returns: number };
       format_address_display: {
@@ -5599,6 +5612,10 @@ export type Database = {
           _role: Database["public"]["Enums"]["app_role"];
           _user_id: string;
         };
+        Returns: boolean;
+      };
+      household_has_children: {
+        Args: { _household_id: string };
         Returns: boolean;
       };
       is_assigned_to_plan: {
@@ -5670,6 +5687,10 @@ export type Database = {
         Args: { p_household: string };
         Returns: undefined;
       };
+      revoke_household_membership: {
+        Args: { _profile_id: string };
+        Returns: undefined;
+      };
       song_is_on_my_plan: {
         Args: { _song_id: string; _uid: string };
         Returns: boolean;
@@ -5691,6 +5712,10 @@ export type Database = {
           _user_id?: string;
         };
         Returns: string;
+      };
+      verify_household_membership: {
+        Args: { _profile_id: string };
+        Returns: undefined;
       };
       workflow_start_cards: {
         Args: { _contact_id: string; _form_id?: string; _trigger: string };
