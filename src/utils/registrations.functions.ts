@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { optionalAuthUserId } from "@/utils/optional-auth.server";
 import {
   applyPromo,
   availableTickets,
@@ -16,6 +17,7 @@ import {
   priceRegistration,
   registrationTotals,
   registrationWindow,
+  chooseTicket,
   type PromoCode,
   type TicketType,
 } from "@/lib/registrations";
@@ -200,9 +202,14 @@ export type StartRegistrationResult =
  */
 export const startRegistration = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => RegisterInput.parse(i))
-  .handler(async ({ data, context }): Promise<StartRegistrationResult> => {
+  .handler(async ({ data }): Promise<StartRegistrationResult> => {
     // Optional auth: a public event may be registered for by a guest.
-    const userId = (context as { userId?: string } | undefined)?.userId ?? null;
+    //
+    // PAY-01a: this used to read context.userId, which nothing populated
+    // because the function has no middleware. Every caller was a guest, so a
+    // members-only event refused signed-in members and a member's registration
+    // was never linked to their account.
+    const userId = await optionalAuthUserId();
 
     const { data: settings } = await supabaseAdmin
       .from("event_registration_settings")
@@ -268,8 +275,31 @@ export const startRegistration = createServerFn({ method: "POST" })
           .eq("settings_id", settings.id) // never price against another event's ticket
           .maybeSingle()
       : { data: null };
-    if (data.ticket_type_id && !ticket) {
-      return { kind: "refused", reason: "bad-ticket", message: "That ticket is not available." };
+    // PAY-01. The price comes from the ticket, so no ticket meant no price and
+    // the free branch below ran on a paid event. A free place has to be an
+    // explicit zero-priced ticket, not the absence of one.
+    const ticketChoice = chooseTicket({
+      requiresPayment: settings.requires_payment,
+      ticketTypeId: data.ticket_type_id,
+      ticket: ticket
+        ? {
+            id: ticket.id,
+            is_active: ticket.is_active,
+            available_from: ticket.available_from,
+            available_until: ticket.available_until,
+          }
+        : null,
+      now,
+    });
+    if (!ticketChoice.ok) {
+      return {
+        kind: "refused",
+        reason: ticketChoice.reason,
+        message:
+          ticketChoice.reason === "ticket-required"
+            ? "Please choose a ticket for this event."
+            : "That ticket is not available.",
+      };
     }
 
     const { data: promoRow } = data.promo_code
@@ -402,9 +432,53 @@ export const startRegistration = createServerFn({ method: "POST" })
       .eq("id", settings.event_id)
       .maybeSingle();
 
-    // The hold is created BEFORE the Stripe session so the seat is reserved the
-    // moment the person commits, not after they finish typing their card.
+    // PAY-02. The seat is reserved FIRST, atomically, and only then is Stripe
+    // called. The old order was the other way round despite a comment saying
+    // otherwise: Stripe session, then hold insert. A failed insert left the
+    // person holding a live checkout URL for a seat nobody was holding, and
+    // paying it took their money with no place booked.
+    //
+    // claim_event_hold counts and inserts under a row lock on the settings row,
+    // so two people clicking at once cannot both take the last seat.
     const holdId = crypto.randomUUID();
+    const expiresAt = new Date(Date.now() + HOLD_MINUTES * 60_000);
+
+    const { data: claim, error: claimError } = await supabaseAdmin.rpc("claim_event_hold", {
+      _settings_id: settings.id,
+      _event_id: settings.event_id,
+      _quantity: data.quantity,
+      _payload: JSON.parse(JSON.stringify(payload)),
+      _amount_cents: price.dueNowCents,
+      _expires_at: expiresAt.toISOString(),
+      _ticket_type_id: ticketChoice.ticketId ?? undefined,
+      // No session id yet, on purpose: Stripe has not been called. The hold is
+      // stamped with it below, once there is one.
+      _created_by: userId ?? undefined,
+      _hold_id: holdId,
+    });
+    if (claimError) throw new Error(claimError.message);
+
+    const claimed = Array.isArray(claim) ? claim[0] : claim;
+    if (!claimed || claimed.outcome !== "held") {
+      return {
+        kind: "refused",
+        reason: claimed?.outcome === "not-enough-room" ? "not-enough-room" : "full",
+        message:
+          claimed?.outcome === "not-enough-room"
+            ? "There are not enough places left for everybody in your group."
+            : "This event is full.",
+      };
+    }
+
+    // From here the seat is held. Any failure must give it back rather than
+    // leave a phantom reservation until it lapses.
+    const releaseHold = async () => {
+      await supabaseAdmin
+        .from("event_registration_holds")
+        .update({ released_at: new Date().toISOString() })
+        .eq("id", holdId);
+    };
+
     const base = origin();
     const checkout = await createRegistrationCheckout({
       secretKey: cfg.secretKey,
@@ -420,26 +494,23 @@ export const startRegistration = createServerFn({ method: "POST" })
       holdId,
       settingsId: settings.id,
       eventId: settings.event_id,
+      // The checkout dies when the hold does, so Stripe cannot take money for a
+      // seat that went back on the shelf half an hour ago.
+      expiresAt,
     });
     if ("error" in checkout) {
+      await releaseHold();
       return { kind: "refused", reason: "stripe", message: checkout.error };
     }
 
-    const { error: holdError } = await supabaseAdmin.from("event_registration_holds").insert({
-      id: holdId,
-      settings_id: settings.id,
-      event_id: settings.event_id,
-      ticket_type_id: data.ticket_type_id,
-      quantity: data.quantity,
-      stripe_checkout_session_id: checkout.sessionId,
-      // The hold carries everything needed to build the registration once the
-      // payment lands; Stripe metadata caps at 500 characters so it cannot.
-      payload: JSON.parse(JSON.stringify(payload)),
-      amount_cents: price.dueNowCents,
-      expires_at: new Date(Date.now() + HOLD_MINUTES * 60_000).toISOString(),
-      created_by: userId,
-    });
-    if (holdError) throw new Error(holdError.message);
+    const { error: stampError } = await supabaseAdmin
+      .from("event_registration_holds")
+      .update({ stripe_checkout_session_id: checkout.sessionId })
+      .eq("id", holdId);
+    if (stampError) {
+      await releaseHold();
+      throw new Error(stampError.message);
+    }
 
     return { kind: "checkout", url: checkout.url };
   });

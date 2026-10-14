@@ -7,6 +7,52 @@ Admin → Settings → Ownership and at `/api/version`.
 
 ## Unreleased
 
+### Security: update before your church goes live
+
+A pre-release audit found problems that let an ordinary member reach other
+families' data or pay less than they owed. All are fixed here. Details for
+each are in `docs/LAUNCH_READINESS.md`.
+
+**Things you must do after updating:**
+
+1. **Confirm every family with children.** Typing a family's street address
+   used to be enough to read and edit their children's records. Now a person
+   reaches a household with children only after staff confirm the link. No
+   existing link is grandfathered in, so parents will not see their children
+   in the app until you confirm them at **Admin → Household Links**. Do this
+   before Sunday check-in.
+2. **If you applied migrations before this release**, run
+   `supabase migration repair --status applied 20260916000001` before
+   `supabase db push`. Two migrations shared one version number; one was
+   renumbered (`docs/UPDATING.md`).
+3. **If `supabase db push` stops at the donation migration**, your books
+   already hold duplicate online gifts. The error names the query that finds
+   them. Decide which to keep, then push again.
+
+**What was fixed:**
+
+- Members could read the auth email queue, which holds password-reset links
+  (account takeover). Locked to the server.
+- An address match granted access to another family's children (above). A
+  parent link could also be repointed at another family's child, and the
+  check-in and child-photo endpoints trusted the unconfirmed address match.
+  All closed.
+- Registrants could set their own price on a paid event, and a paid event
+  could be registered for free by leaving out the ticket.
+- The last place at an event could be sold twice, and a payment arriving after
+  a hold expired was lost.
+- A failed database write on a Stripe gift returned success, so Stripe never
+  retried and the gift went unrecorded. A redelivered gift could be recorded
+  twice.
+- A member's Stripe billing account was looked up by an email they could edit.
+- Suspending someone signed them out but left their access in place.
+- The directory showed a household's address when a resident had opted out.
+- Backups could be silently incomplete past 1,000 files, and a restore made
+  private buckets (including children's photos) public.
+- Members-only events refused signed-in members.
+- `npm run setup` now refuses to report success if somebody other than the
+  owner you named holds the owner role.
+
 ### New home
 
 - The template now lives at

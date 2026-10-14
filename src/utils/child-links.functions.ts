@@ -3,38 +3,44 @@ import { DEFAULT_CHURCH_NAME } from "@/lib/church-settings";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { sendTransactionalViaResend } from "@/utils/email.server";
+import { escapeHtml, sendTransactionalViaResend } from "@/utils/email.server";
 import { SITE_URL } from "@/lib/seo";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { verifiedHouseholdId } from "@/utils/household-access.server";
 
 async function isStaff(userId: string) {
   const { data } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId);
   return (data ?? []).some((r) => r.role === "admin" || r.role === "leader");
 }
 
-async function canEditChild(userId: string, childId: string) {
+/**
+ * May this person manage this child's parent links? Staff, or a member of the
+ * child's household whose link to it is CONFIRMED (SEC-02b). Reading the raw
+ * profiles.household_id here let anyone who typed a family's address link
+ * themselves as that child's parent and approve it, which is a permanent way
+ * around the SEC-02 gate.
+ */
+async function canEditChild(supabase: SupabaseClient<Database>, userId: string, childId: string) {
   if (await isStaff(userId)) return true;
-  const { data: prof } = await supabaseAdmin
-    .from("profiles")
-    .select("household_id")
-    .eq("id", userId)
-    .maybeSingle();
-  if (!prof?.household_id) return false;
+  const householdId = await verifiedHouseholdId(supabase);
+  if (!householdId) return false;
   const { data: child } = await supabaseAdmin
     .from("children")
     .select("household_id")
     .eq("id", childId)
     .maybeSingle();
-  return child?.household_id === prof.household_id;
+  return child?.household_id === householdId;
 }
 
-// ---- List parents for a child ----
 const ListInput = z.object({ child_id: z.string().uuid() });
 
 export const listChildParents = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => ListInput.parse(i))
   .handler(async ({ data, context }) => {
-    if (!(await canEditChild(context.userId, data.child_id))) return { ok: false as const };
+    if (!(await canEditChild(context.supabase, context.userId, data.child_id)))
+      return { ok: false as const };
     const { data: links } = await supabaseAdmin
       .from("child_parents")
       .select("id, parent_id, status, relationship, created_at")
@@ -54,7 +60,7 @@ export const suggestParentLinks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => ListInput.parse(i))
   .handler(async ({ data, context }) => {
-    if (!(await canEditChild(context.userId, data.child_id)))
+    if (!(await canEditChild(context.supabase, context.userId, data.child_id)))
       return { ok: false as const, suggestions: [] };
     const { data: child } = await supabaseAdmin
       .from("children")
@@ -98,7 +104,7 @@ export const requestChildLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => RequestInput.parse(i))
   .handler(async ({ data, context }) => {
-    if (!(await canEditChild(context.userId, data.child_id)))
+    if (!(await canEditChild(context.supabase, context.userId, data.child_id)))
       return { ok: false as const, reason: "forbidden" };
     if (!data.target_profile_id && !data.target_email)
       return { ok: false as const, reason: "missing_target" };
@@ -169,8 +175,8 @@ export const requestChildLink = createServerFn({ method: "POST" })
         : "Someone";
       const portalUrl = `${SITE_URL}/app/children`;
       const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px">
-        <h2 style="color:#1e3a5f">${churchName}</h2>
-        <p>${reqName} added <strong>${childName}</strong> at ${churchName} and is asking you to confirm that you are also a parent or guardian.</p>
+        <h2 style="color:#1e3a5f">${escapeHtml(churchName)}</h2>
+        <p>${escapeHtml(reqName)} added <strong>${escapeHtml(childName)}</strong> at ${escapeHtml(churchName)} and is asking you to confirm that you are also a parent or guardian.</p>
         <p>Sign in (or create your free account in the church app) to confirm.</p>
         <p><a href="${portalUrl}" style="background:#1e3a5f;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">Open the church app</a></p>
         <p style="color:#888;font-size:12px;margin-top:32px">If you weren't expecting this, you can ignore this email.</p>
@@ -309,7 +315,8 @@ export const removeChildParent = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!row) return { ok: false as const };
     const allowed =
-      row.parent_id === context.userId || (await canEditChild(context.userId, row.child_id));
+      row.parent_id === context.userId ||
+      (await canEditChild(context.supabase, context.userId, row.child_id));
     if (!allowed) return { ok: false as const, reason: "forbidden" };
     await supabaseAdmin.from("child_parents").delete().eq("id", row.id);
     return { ok: true as const };

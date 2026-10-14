@@ -21,6 +21,7 @@ import { createHash, createCipheriv, createDecipheriv, randomBytes, scryptSync }
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
+import { listAllPages, bucketRestoreOptions } from "./backup.lib.mjs";
 
 const args = process.argv.slice(2);
 const opt = (name) => {
@@ -115,22 +116,70 @@ const uploadDir = opt("--upload-storage");
 if (uploadDir) {
   const sb = await makeClient();
   const root = resolve(uploadDir);
+
+  // OPS-01. Restore used to create a missing bucket with `public: true`,
+  // including buckets that hold children's photos. A restore must not be the
+  // thing that publishes a church's private files to the internet.
+  //
+  // The manifest written by the backup records each bucket's real visibility.
+  // When it is missing (an older backup), the bucket is created PRIVATE and the
+  // operator is told, because private-by-default is the only safe way to be
+  // wrong.
+  const manifestPath = join(dirname(root), "manifest.json");
+  let bucketMeta = {};
+  if (existsSync(manifestPath)) {
+    try {
+      bucketMeta = JSON.parse(readFileSync(manifestPath, "utf8")).buckets ?? {};
+    } catch {
+      log.fail(`could not read ${manifestPath}; buckets will be restored private`);
+    }
+  }
+  if (Object.keys(bucketMeta).length === 0) {
+    log.info(
+      "no bucket metadata in the manifest: any bucket created will be PRIVATE. Check visibility in Supabase afterwards.",
+    );
+  }
+
   let n = 0;
+  const failures = [];
   for (const file of walk(root)) {
     const rel = relative(root, file).split(/[\\/]/);
     const bucket = rel.shift();
     let path = rel.join("/");
-    let body = readFileSync(file);
-    if (path.endsWith(".enc")) {
-      body = decrypt(body);
-      path = path.replace(/\.enc$/, "");
+    let body;
+    try {
+      body = readFileSync(file);
+      if (path.endsWith(".enc")) {
+        body = decrypt(body);
+        path = path.replace(/\.enc$/, "");
+      }
+    } catch (e) {
+      failures.push(
+        `${bucket}/${path}: ${e instanceof Error ? e.message : "could not read or decrypt"}`,
+      );
+      continue;
     }
-    await sb.storage.createBucket(bucket, { public: true }).catch(() => undefined);
+
+    await sb.storage
+      .createBucket(bucket, bucketRestoreOptions(bucketMeta[bucket]))
+      .catch(() => undefined);
+
     const { error } = await sb.storage.from(bucket).upload(path, body, { upsert: true });
-    if (error) log.fail(`${bucket}/${path}: ${error.message}`);
+    if (error) failures.push(`${bucket}/${path}: ${error.message}`);
     else n++;
   }
+
+  // A restore that logged failures and exited 0 is how a church discovers at
+  // the worst possible moment that half its files never came back.
+  if (failures.length > 0) {
+    for (const f of failures) log.fail(f);
+    log.fail(`RESTORE INCOMPLETE: ${n} file(s) uploaded, ${failures.length} failed.`);
+    process.exit(1);
+  }
   log.ok(`uploaded ${n} file(s)`);
+  log.info(
+    "Database grants are NOT in the dump (pg_dump --no-privileges). Re-apply migrations so RLS policies and function grants are rebuilt, then check that a member account cannot read what it should not.",
+  );
   process.exit(0);
 }
 
@@ -145,7 +194,9 @@ if (!dbUrl) {
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const outDir = resolve(opt("--out") ?? "backups", stamp);
 mkdirSync(outDir, { recursive: true });
-const manifest = { created_at: new Date().toISOString(), files: [] };
+// `buckets` records each bucket's visibility and limits so a restore can
+// recreate it as it was instead of guessing (OPS-01).
+const manifest = { created_at: new Date().toISOString(), buckets: {}, files: [] };
 const record = (name, plainBytes, cipher) => {
   manifest.files.push({
     name,
@@ -177,17 +228,44 @@ log.ok(
 );
 
 // 2. Storage buckets
+const storageFailures = [];
 if (!has("--no-storage")) {
   const sb = await makeClient();
   const { data: buckets, error } = await sb.storage.listBuckets();
-  if (error) log.fail(`could not list buckets: ${error.message}`);
+  if (error) {
+    // Failing to list buckets means we do not know what we did not back up.
+    // That is not a warning, it is an unusable backup.
+    log.fail(`could not list buckets: ${error.message}`);
+    process.exit(1);
+  }
+
+  // OPS-01: storage listing stopped at 1,000 entries per prefix. A church with
+  // a few years of photos silently backed up the first thousand of them and
+  // the run still reported success. Page until a short page comes back.
+  const listAll = async (bucket, prefix) => {
+    const { items } = await listAllPages(
+      (p, opts) => sb.storage.from(bucket).list(p, opts),
+      prefix,
+      {
+        pageSize: 1000,
+        onError: (e) => storageFailures.push(`${bucket}/${prefix}: list failed: ${e.message}`),
+      },
+    );
+    return items;
+  };
+
   let files = 0;
   for (const b of buckets ?? []) {
+    manifest.buckets[b.name] = {
+      public: b.public === true,
+      file_size_limit: b.file_size_limit ?? null,
+      allowed_mime_types: b.allowed_mime_types ?? null,
+    };
     const queue = [""];
     while (queue.length) {
       const prefix = queue.shift();
-      const { data: items } = await sb.storage.from(b.name).list(prefix, { limit: 1000 });
-      for (const it of items ?? []) {
+      const items = await listAll(b.name, prefix);
+      for (const it of items) {
         const path = prefix ? `${prefix}/${it.name}` : it.name;
         if (!it.id) {
           queue.push(path); // folder
@@ -195,7 +273,7 @@ if (!has("--no-storage")) {
         }
         const { data: blob, error: dlErr } = await sb.storage.from(b.name).download(path);
         if (dlErr || !blob) {
-          log.fail(`${b.name}/${path}: ${dlErr?.message ?? "download failed"}`);
+          storageFailures.push(`${b.name}/${path}: ${dlErr?.message ?? "download failed"}`);
           continue;
         }
         const plain = Buffer.from(await blob.arrayBuffer());
@@ -211,8 +289,27 @@ if (!has("--no-storage")) {
   log.ok(`storage: ${files} file(s) from ${buckets?.length ?? 0} bucket(s)`);
 }
 
+manifest.storage_complete = storageFailures.length === 0;
+manifest.storage_failures = storageFailures;
 writeFileSync(join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2));
+if (!existsSync(join(outDir, ".gitignore"))) writeFileSync(join(outDir, ".gitignore"), "*\n");
+
+// OPS-01. A listing or download that failed used to be printed and then
+// forgotten, and the run exited 0. A backup nobody knows is incomplete is worse
+// than no backup: the church believes it is covered. The partial files are kept
+// (some of the data is better than none) and the exit code says the truth, so a
+// scheduled job fails visibly instead of reporting success every night.
+if (storageFailures.length > 0) {
+  for (const f of storageFailures) log.fail(f);
+  log.fail(
+    `BACKUP INCOMPLETE: ${storageFailures.length} storage file(s) or listing(s) failed. The partial backup is at ${outDir}; manifest.json records what was missed. Do not treat this as a good backup.`,
+  );
+  process.exit(1);
+}
+
 log.ok(
   `backup written to ${outDir} (${basename(outDir)}). Keep BACKUP_PASSPHRASE with it, separately.`,
 );
-if (!existsSync(join(outDir, ".gitignore"))) writeFileSync(join(outDir, ".gitignore"), "*\n");
+log.info(
+  "The dump uses --no-privileges, so grants and RLS policies are NOT in it. They come back by re-applying migrations; a restore drill must check permissions, not just row counts.",
+);

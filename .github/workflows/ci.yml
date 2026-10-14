@@ -44,3 +44,30 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: npm run build
+
+  # REL-02. The RLS suites in supabase/tests are the proof that a member cannot
+  # read another family's children, that a suspended admin is no longer staff,
+  # that a registrant cannot set their own price. None of it ran in CI, so every
+  # one of those guarantees could have been removed by a later change and the
+  # build would still have been green.
+  #
+  # Separate job on purpose: it needs a database, it is slower than the rest,
+  # and when it fails the reason should be unmistakable.
+  db-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # ubuntu-latest ships PostgreSQL server binaries under /usr/lib/postgresql,
+      # which is where scripts/verify-db.mjs looks for initdb and pg_ctl to
+      # start a throwaway cluster. Nothing to install and no service container.
+      - name: Apply every migration and run the RLS suites
+        run: npm run db:verify

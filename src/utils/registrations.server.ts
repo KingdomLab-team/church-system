@@ -62,6 +62,12 @@ export async function confirmHoldIntoRegistration(input: {
   stripeSessionId: string;
   paymentIntentId: string | null;
   amountPaidCents: number;
+  /**
+   * The hold id from the Stripe session metadata. PAY-02: the hold is created
+   * before the session exists, so there is a window where it carries no session
+   * id. If stamping it failed, the only link back is this.
+   */
+  holdId?: string | null;
 }): Promise<{ status: "created" | "already-recorded" | "no-hold"; registrationId?: string }> {
   const { data: existing } = await supabaseAdmin
     .from("event_registrations")
@@ -70,13 +76,27 @@ export async function confirmHoldIntoRegistration(input: {
     .maybeSingle();
   if (existing) return { status: "already-recorded", registrationId: existing.id };
 
-  const { data: hold } = await supabaseAdmin
+  const HOLD_COLUMNS =
+    "id, settings_id, event_id, ticket_type_id, quantity, payload, amount_cents, created_by";
+
+  let { data: hold } = await supabaseAdmin
     .from("event_registration_holds")
-    .select(
-      "id, settings_id, event_id, ticket_type_id, quantity, payload, amount_cents, created_by",
-    )
+    .select(HOLD_COLUMNS)
     .eq("stripe_checkout_session_id", input.stripeSessionId)
     .maybeSingle();
+
+  // Fall back to the id Stripe echoed in metadata. A hold is created before the
+  // session exists, so one that never got stamped is still findable this way
+  // rather than becoming money taken with no place booked (PAY-02).
+  if (!hold && input.holdId) {
+    const { data: byId } = await supabaseAdmin
+      .from("event_registration_holds")
+      .select(HOLD_COLUMNS)
+      .eq("id", input.holdId)
+      .maybeSingle();
+    hold = byId;
+  }
+
   if (!hold) return { status: "no-hold" };
 
   const payload = (hold.payload ?? {}) as unknown as HoldPayload;
@@ -164,12 +184,18 @@ export async function bumpPromoUse(settingsId: string, code: string): Promise<vo
 
 /** Sweep holds whose checkout was abandoned, so their seats go back. */
 export async function expireStaleHolds(): Promise<number> {
-  const { data } = await supabaseAdmin
-    .from("event_registration_holds")
-    .delete()
-    .lt("expires_at", new Date().toISOString())
-    .select("id");
-  return (data ?? []).length;
+  // PAY-02. This used to DELETE the row, and the hold carries the ONLY copy of
+  // the registration payload (Stripe metadata caps at 500 characters and cannot
+  // hold it). A payment landing after the sweep found nothing to build a
+  // registration from: money taken, no place booked, no record of what was
+  // asked for.
+  //
+  // Releasing gives the seat back immediately and keeps the payload, so a late
+  // payment can still be honoured. purge_released_event_holds() throws the row
+  // away after a fortnight, well past any bank transfer or dispute.
+  const { data, error } = await supabaseAdmin.rpc("release_stale_event_holds");
+  if (error) throw new Error(error.message);
+  return typeof data === "number" ? data : 0;
 }
 
 /**
@@ -278,12 +304,32 @@ export async function createFreeRegistration(input: {
     }
   | { ok: false; reason: "full" | "not-enough-room" }
 > {
-  const state = await capacityFor(input.settingsId, input.capacity);
-  const outcome = decideRegistration(state, input.payload.quantity, input.waitlistEnabled);
-  if (outcome.kind === "refused") return { ok: false, reason: outcome.reason };
+  // PAY-02. Capacity used to be read here and weighed in application code
+  // before the insert below, so two people registering at once both saw the
+  // last seat free and both took it. claim_free_registration_seat counts under
+  // a row lock on the settings row and hands back the decision.
+  const { data: claim, error: claimError } = await supabaseAdmin.rpc(
+    "claim_free_registration_seat",
+    {
+      _settings_id: input.settingsId,
+      _quantity: input.payload.quantity,
+      _waitlist_enabled: input.waitlistEnabled,
+    },
+  );
+  if (claimError) throw new Error(claimError.message);
 
-  const waitlisted = outcome.kind === "waitlisted";
-  const position = waitlisted ? await nextPositionFor(input.settingsId) : null;
+  const claimed = Array.isArray(claim) ? claim[0] : claim;
+  const outcomeName = claimed?.outcome ?? "full";
+  if (
+    outcomeName === "full" ||
+    outcomeName === "not-enough-room" ||
+    outcomeName === "no-settings"
+  ) {
+    return { ok: false, reason: outcomeName === "not-enough-room" ? "not-enough-room" : "full" };
+  }
+
+  const waitlisted = outcomeName === "waitlisted";
+  const position = waitlisted ? (claimed?.waitlist_position ?? 1) : null;
 
   const { data, error } = await supabaseAdmin
     .from("event_registrations")
