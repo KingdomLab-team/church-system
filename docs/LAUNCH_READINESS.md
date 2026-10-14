@@ -12,8 +12,9 @@ anything.
   small, they all gate the same launch decision, and separate branches would
   make this tracker conflict on every merge.
 - **PR:** https://github.com/KingdomLab-team/church-system/pull/1 (draft)
-- **Last updated:** 2026-10-13. All four P0s on `main`. PRs #3-#6 in review.
-  OPS-01 on `ops/ops-01-backups`, stacked on PR #6.
+- **Last updated:** 2026-10-13. All four P0s on `main`. PRs #3-#7 in review.
+  REL-02 on `rel/rel-02-assurance`, stacked on PR #7. Every audit finding is
+  now addressed except SEC-05 and PAY-01a, which need Andrew.
 
 ## Status legend
 
@@ -500,13 +501,48 @@ the ABSENCE of "Mobile", an iPhone contains "like Mac OS X", Android contains
 "Linux", and a Chromebook is Linux-adjacent. Junk and empty agents return
 desktop/null rather than throwing. 598 tests, build clean.
 
-### [ ] REL-02 Assurance gap
+### [x] REL-02 Assurance gap
 
-Dependency advisories (brace-expansion, miniflare, sharp, source-map-js,
-undici, ws) need reachability triage rather than blanket treatment. Add
-database authorization tests to required CI. `main` was unprotected at audit
-time. Scan full git history for credentials and real donor or family data
-before public release, and rotate anything found.
+**Database authorization tests are now in CI**, which was the important half.
+`.github/workflows/ci.yml` gained a `db-verify` job running `npm run db:verify`:
+all 104 migrations applied in order, then all 22 RLS suites.
+
+This matters more than the advisories. Those suites are the proof that a member
+cannot read another family's children, that a suspended admin is no longer
+staff, that a registrant cannot set their own price. **None of it ran in CI**,
+so every guarantee this audit work added could have been quietly removed by a
+later change with the build still green. `ubuntu-latest` ships the PostgreSQL
+server binaries `verify-db.mjs` looks for, so there is no service container and
+nothing to install.
+
+**Dependency advisories triaged by reachability**, as the audit asked, rather
+than by severity label. 14 advisories, and the headline "high" ones are not in
+the deployed artifact at all:
+
+| Advisory | In production tree? | Reachable? |
+|---|---|---|
+| brace-expansion, miniflare, sharp, undici, ws | **No** — dev/build only | Not in the deployed function |
+| source-map-js (high) | Yes, via `sanitize-html` → `postcss` | No. `postcss` pulls it only when generating source maps, which `sanitize-html` never asks for |
+| esbuild (low) | Yes, via `vite` | No. The advisory is the dev server on Windows; production runs a built artifact |
+| dompurify (low) | Yes, via `jspdf` | No. `jspdf` uses it only in `.html()`, which this codebase never calls — PDFs are built from text primitives in `sermon-notes-pdf.ts` and `giving-statement-pdf.ts` |
+
+`npm audit fix` crashes on this tree (an npm bug, `Cannot read properties of
+null (reading 'edgesOut')`) and nothing was changed by it. Nothing was
+force-upgraded either: a blind major bump across a build toolchain to clear
+advisories that do not reach production is more likely to break a church's
+install than to protect it. Re-triage when a dependency moves for its own
+reasons.
+
+**Not done, and not mine to do:**
+
+- **Branch protection on `main`.** A GitHub repository setting, not a code
+  change. With the `db-verify` job now existing, make both `verify` and
+  `db-verify` required status checks.
+- **Full git-history secret scan.** This clone is shallow (`--depth 1`), so
+  history was never fetched and has not been scanned. Run a scanner over the
+  full history before public release and rotate anything it finds. A pattern
+  scan of the current tree turned up no private keys or live-provider secrets,
+  which says nothing about history.
 
 ---
 
@@ -542,3 +578,7 @@ happened, not just the end state.
   and PAY-01a and SEC-05, which need Andrew.
 - 2026-10-13: OPS-01 fixed and tested. Only REL-02 left of the items that need
   nobody; SEC-05 and PAY-01a still need Andrew.
+- 2026-10-13: REL-02 done. db:verify now runs in CI, which is the first time
+  the RLS suites have been enforced. Advisories triaged by reachability: none
+  of the production ones is reachable. Branch protection and a history secret
+  scan are left for Andrew; neither is a code change.
