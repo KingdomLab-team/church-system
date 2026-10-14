@@ -14,6 +14,7 @@ import { NOINDEX } from "@/lib/seo";
 import { CHURCH_INFO_SECTIONS, SEO_OG_IMAGE_KEY, SEO_SECTION } from "@/lib/church-fields";
 import { ChurchFieldControl } from "@/components/admin/ChurchFieldControl";
 import { installEmailWorker } from "@/utils/diagnostics.functions";
+import { claimOwnerAccess } from "@/utils/ownership.functions";
 
 export const Route = createFileRoute("/onboarding")({
   head: () => ({ meta: [{ title: "Set up your church" }, NOINDEX] }),
@@ -48,6 +49,7 @@ function OnboardingPage() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [unclaimed, setUnclaimed] = useState<boolean | null>(null);
   const [claiming, setClaiming] = useState(false);
+  const [claimCode, setClaimCode] = useState("");
   const [saving, setSaving] = useState(false);
 
   // Is this instance still unclaimed (no superadmin yet)?
@@ -77,12 +79,19 @@ function OnboardingPage() {
   async function claimOwner() {
     if (!user) return;
     setClaiming(true);
-    const { error } = await supabase.rpc("claim_owner_access");
-    setClaiming(false);
-    if (error) {
-      toast.error("Could not claim owner access", { description: error.message });
+    let result: Awaited<ReturnType<typeof claimOwnerAccess>>;
+    try {
+      result = await claimOwnerAccess({ data: { code: claimCode } });
+    } catch (e) {
+      result = { ok: false, message: e instanceof Error ? e.message : "Please try again." };
+    } finally {
+      setClaiming(false);
+    }
+    if (!result.ok) {
+      toast.error("Could not claim owner access", { description: result.message });
       return;
     }
+    setClaimCode("");
     setUnclaimed(false);
     // Refresh the session so the new admin/superadmin roles load app-wide.
     await supabase.auth.refreshSession();
@@ -121,8 +130,8 @@ function OnboardingPage() {
           </CardHeader>
           <CardContent className="space-y-4 text-sm text-muted-foreground">
             <p>
-              Create an account or sign in to begin. The first person to sign in can claim owner
-              access.
+              Create an account or sign in to begin. Then claim owner access with the owner claim
+              code you set when you deployed the site.
             </p>
             <Button asChild>
               <Link to="/login">Sign in / Create account</Link>
@@ -167,10 +176,28 @@ function OnboardingPage() {
               <>
                 <p>
                   This instance has no owner yet. Claim owner access to become the super
-                  administrator — you'll be able to manage everything and hand ownership to the
+                  administrator. You'll be able to manage everything and hand ownership to the
                   church when you're ready.
                 </p>
-                <Button onClick={claimOwner} disabled={claiming}>
+                <div className="space-y-1.5">
+                  <Label htmlFor="owner-claim-code">Owner claim code</Label>
+                  <Input
+                    id="owner-claim-code"
+                    type="password"
+                    autoComplete="off"
+                    value={claimCode}
+                    onChange={(e) => setClaimCode(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && claimCode.trim()) void claimOwner();
+                    }}
+                  />
+                  <p className="text-xs">
+                    The <code>OWNER_CLAIM_CODE</code> you set when you deployed the site. It proves
+                    you are the person who installed it. Find it in Vercel → your project → Settings
+                    → Environment Variables.
+                  </p>
+                </div>
+                <Button onClick={claimOwner} disabled={claiming || !claimCode.trim()}>
                   {claiming ? "Claiming…" : "Claim owner access"}
                 </Button>
               </>

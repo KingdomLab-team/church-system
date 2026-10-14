@@ -25,7 +25,11 @@ each are in `docs/LAUNCH_READINESS.md`.
    `supabase migration repair --status applied 20260916000001` before
    `supabase db push`. Two migrations shared one version number; one was
    renumbered (`docs/UPDATING.md`).
-3. **If `supabase db push` stops at the donation migration**, your books
+3. **New installs set an owner claim code.** Claiming owner access at
+   `/onboarding` now needs `OWNER_CLAIM_CODE`, an environment variable the
+   Deploy button asks for. Until it is set, `/onboarding` refuses every claim.
+   Already-claimed installs need do nothing. `npm run setup` handles it.
+4. **If `supabase db push` stops at the donation migration**, your books
    already hold duplicate online gifts. The error names the query that finds
    them. Decide which to keep, then push again.
 
@@ -50,8 +54,11 @@ each are in `docs/LAUNCH_READINESS.md`.
 - Backups could be silently incomplete past 1,000 files, and a restore made
   private buckets (including children's photos) public.
 - Members-only events refused signed-in members.
-- `npm run setup` now refuses to report success if somebody other than the
-  owner you named holds the owner role.
+- Whoever signed up first on a brand-new site could claim owner access to the
+  church's data. The claim now requires the installer's `OWNER_CLAIM_CODE`
+  and runs on the server; the database function a browser used to call is
+  no longer reachable. `npm run setup` also refuses to report success if
+  somebody other than the owner you named holds the owner role.
 
 ### New home
 

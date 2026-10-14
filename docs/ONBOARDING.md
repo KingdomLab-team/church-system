@@ -509,13 +509,17 @@ Time to make the site **yours**.
 
 1. Go to **`https://YOUR-DOMAIN/onboarding`** and **sign up** for an account.
    If you're setting this up **for** a church, use the church's own email.
-2. Click **"Claim owner access."** This makes you the **owner**: the top
-   role that can change anything.
+2. Enter your **owner claim code** and click **"Claim owner access."** This
+   makes you the **owner**: the top role that can change anything.
 
-> [!NOTE]
-> Don't worry about strangers grabbing this button. It only works while
-> the site has **no owner yet**. The moment someone claims it, the button
-> stops working for everyone else.
+> [!IMPORTANT]
+> The owner claim code is the `OWNER_CLAIM_CODE` you set when you deployed
+> (the Deploy button asks for it). It is what stops a stranger who finds
+> your new site from claiming it before you do. If you didn't set one, add
+> it in **Vercel → your project → Settings → Environment Variables** (any
+> random value of at least 12 characters, e.g. from a password manager),
+> **redeploy**, then come back here. Ran `npm run setup`? It already
+> claimed the site for you; just sign in.
 
 ### 6b. Fill in your church's info
 

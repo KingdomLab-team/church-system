@@ -776,6 +776,7 @@ const STEPS = [
         headers: serviceHeaders(env),
         body: { email, password, email_confirm: true },
       });
+      let ownerId = r.ok ? r.json?.id : null;
       if (!r.ok) {
         // Already signed up (an earlier run, or the person tried the site): reset its password.
         const users = await http(`${admin}?page=1&per_page=1000`, { headers: serviceHeaders(env) });
@@ -790,16 +791,17 @@ const STEPS = [
           body: { password, email_confirm: true },
         });
         if (!r.ok) throw new Error(`Updating the owner failed (HTTP ${r.status})`);
+        ownerId = user.id;
       }
-      const token = await http(`${env.SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-        method: "POST",
-        headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY },
-        body: { email, password },
+      if (!ownerId) throw new Error("Creating the owner returned no account id");
+      // SEC-05: the browser can no longer claim directly. Setup holds the
+      // service-role key, which is the stronger proof of being the installer,
+      // and claims for the named account.
+      const claim = await rpc(env, "claim_owner_access_for", {
+        key: env.SUPABASE_SERVICE_ROLE_KEY,
+        body: { _user_id: ownerId },
       });
-      if (!token.json?.access_token)
-        throw new Error(`Signing in as the owner failed (HTTP ${token.status})`);
-      const claim = await rpc(env, "claim_owner_access", { token: token.json.access_token });
-      if (!claim.ok) throw new Error(`claim_owner_access failed: ${claim.text.slice(0, 200)}`);
+      if (!claim.ok) throw new Error(`claim_owner_access_for failed: ${claim.text.slice(0, 200)}`);
       const check = await rpc(env, "owner_unclaimed");
       if (check.json !== false) throw new Error("The owner claim did not stick");
       await assertExpectedOwner(env, email);

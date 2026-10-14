@@ -5528,6 +5528,7 @@ export type Database = {
         }[];
       };
       claim_owner_access: { Args: Record<PropertyKey, never>; Returns: Json };
+      claim_owner_access_for: { Args: { _user_id: string }; Returns: Json };
       claim_scheduled_jobs: {
         Args: { _limit: number; _worker: string };
         Returns: {
