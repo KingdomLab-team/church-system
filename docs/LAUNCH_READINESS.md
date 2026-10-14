@@ -12,8 +12,8 @@ anything.
   small, they all gate the same launch decision, and separate branches would
   make this tracker conflict on every merge.
 - **PR:** https://github.com/KingdomLab-team/church-system/pull/1 (draft)
-- **Last updated:** 2026-10-13. All four P0s on `main`. PRs #3, #4, #5 in
-  review. PAY-02 on `payments/pay-02-capacity`, stacked on PR #5.
+- **Last updated:** 2026-10-13. All four P0s on `main`. PRs #3-#6 in review.
+  OPS-01 on `ops/ops-01-backups`, stacked on PR #6.
 
 ## Status legend
 
@@ -432,13 +432,48 @@ still naming itself `*.example.org`.
 **Verified.** New test asserts the two env names never drift apart, which is the
 failure that caused this. 588 tests, production build clean.
 
-### [ ] OPS-01 Backups can be incomplete, restores can make private buckets public
+### [x] OPS-01 Backups can be incomplete, restores can make private buckets public
 
-`scripts/backup.mjs`: storage listing stops at 1,000 items per prefix with no
-pagination; listing and download failures do not fail the run; restore logs
-upload failures and exits 0; a missing bucket is recreated with `public: true`.
-The dump uses `--no-privileges`, so grants are not preserved and must be
-reconstructed.
+**Fixed.** Four problems, and the common thread is that every one of them
+failed *quietly*.
+
+**Listing stopped at 1,000 per prefix.** A church with a few years of photos
+backed up the first thousand of them and the run reported success. Now paged to
+the end.
+
+**Failures did not fail the run.** A listing or download error was printed and
+forgotten, and the script exited 0, so a nightly job reported success with less
+and less in it. Failures are now collected, written into `manifest.json` as
+`storage_complete` and `storage_failures`, and the script exits non-zero. The
+partial files are kept, because some data beats none as long as nobody is told
+it is a complete backup.
+
+**Restore made private buckets public.** A missing bucket was recreated with
+`public: true`, including buckets holding photographs of children. Bucket
+visibility and limits are now recorded in the manifest and restored as they
+were. With no recorded metadata (an older backup) a created bucket is
+**private**, and the script says so: being wrong in the private direction is
+recoverable, the other way is not.
+
+**Restore exited 0 after failures.** It now prints each failure and exits 1.
+
+**`--no-privileges` left as it is.** Grants and RLS genuinely are not in the
+dump, and that is the right call: they belong to the migrations, which are the
+source of truth. What was missing was anyone saying so. `docs/BACKUPS.md` now
+has a section on it, and both the backup and the restore print a reminder.
+
+**Verified.** `scripts/backup.lib.mjs` holds the paging and bucket-visibility
+logic so the shipped code is the tested code; 10 tests cover paging past 1,000,
+the off-by-one when the total is an exact multiple of the page size, an empty
+bucket, a mid-listing failure being reported rather than swallowed, and
+bucket visibility defaulting to private for anything that is not exactly
+`true`. 623 tests.
+
+`docs/BACKUPS.md` now specifies a drill worth running: more than 1,000 files in
+one bucket, a private child photo that must still be private afterwards, a
+deliberately corrupted file that must make the restore exit non-zero,
+permissions checked by signing in as an ordinary member, and auth actually
+working rather than just rows existing.
 
 ---
 
@@ -505,3 +540,5 @@ happened, not just the end state.
   atomicity) is next; PAY-01a and SEC-05 need input.
 - 2026-10-13: PAY-02 fixed and regression-tested. Remaining: OPS-01, REL-02,
   and PAY-01a and SEC-05, which need Andrew.
+- 2026-10-13: OPS-01 fixed and tested. Only REL-02 left of the items that need
+  nobody; SEC-05 and PAY-01a still need Andrew.
