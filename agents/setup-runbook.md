@@ -500,31 +500,32 @@ landed in their inbox.
 
 ### 6a. Create the owner and claim ownership
 
-The first account to call `claim_owner_access()` becomes the owner
-(`superadmin`). It only works while no owner exists, so do it now.
+The owner (`superadmin`) role is granted by `claim_owner_access_for(_user_id)`,
+which only the service role can call. It only works while no owner exists,
+so do it now. (Browsers cannot claim directly: `/onboarding` requires the
+`OWNER_CLAIM_CODE` environment variable, SEC-05.)
 
 **Agent does:**
 
 ```bash
 # 1. create the user (confirmed, with a temporary password you generate)
-curl -s -X POST "$SUPABASE_URL/auth/v1/admin/users" \
+OWNER_ID=$(curl -s -X POST "$SUPABASE_URL/auth/v1/admin/users" \
   -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"email":"<owner email>","password":"<temp password>","email_confirm":true}'
-# 2. sign in as them to get a user JWT
-TOKEN=$(curl -s -X POST "$SUPABASE_URL/auth/v1/token?grant_type=password" \
-  -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H "Content-Type: application/json" \
-  -d '{"email":"<owner email>","password":"<temp password>"}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).access_token')
-# 3. claim
-curl -s -X POST "$SUPABASE_URL/rest/v1/rpc/claim_owner_access" \
-  -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}'
+  -d '{"email":"<owner email>","password":"<temp password>","email_confirm":true}' \
+  | node -pe 'JSON.parse(require("fs").readFileSync(0)).id')
+# 2. claim for that account with the service-role key
+curl -s -X POST "$SUPABASE_URL/rest/v1/rpc/claim_owner_access_for" \
+  -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" -d "{\"_user_id\":\"$OWNER_ID\"}"
 ```
 
 Then tell the person to sign in at `https://<domain>/login` with the
 temporary password and change it under the account menu. Or skip all of the
-above and have them sign up at `https://<domain>/login` and click **Claim
-owner access** on the `/onboarding` page it sends them to; both paths end
-the same way. The sign-up path sends a confirmation email through the hook,
+above: set `OWNER_CLAIM_CODE` in Vercel (a random value of 12+ characters),
+redeploy, give the person the code, and have them sign up at
+`https://<domain>/login`, enter the code and click **Claim owner access** on
+the `/onboarding` page it sends them to; both paths end the same way. The sign-up path sends a confirmation email through the hook,
 so it only works once 5b (Resend key in `app_settings`) and the queue cron
 are in place; the `curl` path above needs neither, which is why it comes
 first.

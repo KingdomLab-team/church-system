@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "./admin.server";
 import { LAST_RUN_KEY } from "./scheduler.server";
 import { versionStamp } from "@/lib/version";
+import { checkOwnerClaimCode, OWNER_CLAIM_MESSAGES } from "@/lib/owner-claim";
 
 async function assertSuperadmin(userId: string) {
   const { data } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId);
@@ -218,4 +219,39 @@ export const markHandedOver = createServerFn({ method: "POST" })
       updated_at: now,
     });
     return { handedOverAt: now };
+  });
+
+/**
+ * Claim the first owner role, proving you are the installer (SEC-05).
+ *
+ * The claim used to be a direct database call open to any signed-in account,
+ * so whoever found a brand-new site first could own the church's data. Now the
+ * caller must present OWNER_CLAIM_CODE, which only the installer set in the
+ * host's environment, and the grant runs with the service-role key. The
+ * database function the browser used to call is no longer reachable from it.
+ */
+export const claimOwnerAccess = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ code: z.string().max(500) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { createHash, timingSafeEqual } = await import("node:crypto");
+    // Hash both sides so the comparison is constant-time whatever the lengths.
+    const digest = (s: string) => createHash("sha256").update(s).digest();
+    const check = checkOwnerClaimCode(process.env.OWNER_CLAIM_CODE, data.code, (a, b) =>
+      timingSafeEqual(digest(a), digest(b)),
+    );
+    if (!check.ok) return { ok: false as const, message: OWNER_CLAIM_MESSAGES[check.reason] };
+
+    const { error } = await supabaseAdmin.rpc("claim_owner_access_for", {
+      _user_id: context.userId,
+    });
+    if (error) {
+      return {
+        ok: false as const,
+        message: error.message.includes("already been claimed")
+          ? "This site already has an owner. Ask them to grant you an admin role."
+          : "Could not claim owner access. Please try again.",
+      };
+    }
+    return { ok: true as const };
   });

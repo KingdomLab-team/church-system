@@ -13,9 +13,9 @@ anything.
   intermediate branches instead of `main`. SEC-06, SEC-07, PAY-01, PAY-02,
   PAY-03, OPS-01 and REL-02 never reached `main`. This branch brings them in.
   **Lesson: do not stack PRs here.** One branch, one PR, as originally planned.
-- **Last updated:** 2026-10-14. Every finding fixed and on this branch except
-  SEC-05, which is partly fixed and needs one decision from the project owner
-  (see SEC-05). A follow-up sweep found SEC-02b (fixed, below).
+- **Last updated:** 2026-10-14. Every finding fixed. PR #9 landed everything
+  through SEC-02b; SEC-05's claim code follows on the same branch name.
+  Remaining items are repository settings, not code (see REL-02).
 
 ## Status legend
 
@@ -247,27 +247,38 @@ tests, production build clean.
 
 ## P1: security and integrity
 
-### [~] SEC-05 First-owner access goes to whoever claims first
+### [x] SEC-05 First-owner access goes to whoever claims first
 
-`claim_owner_access` (`20260619000000_claim_owner_access.sql`) checks that no
-superadmin exists but not that the caller is the intended installer.
+`claim_owner_access` (`20260619000000_claim_owner_access.sql`) checked that no
+superadmin existed but not that the caller was the intended installer, and
+any signed-in account could call it. A new site is public from its first
+deploy.
 
-**Fixed, the setup half.** `scripts/setup.mjs` treated "an owner exists" as
-success, so a stranger who claimed the new site between deploy and the owner
-step was reported as a finished install. Setup now reads who holds the owner
-role (service-role lookup) and stops, with the recovery SQL, unless it is
-exactly the `owner.email` it was given. The final checks do the same.
+**Fixed, in two halves.**
 
-**Open, needs a decision: the browser path.** A Deploy-button install claims
-the owner role at `/onboarding`, first come first served. The window is
-between the first deploy and the person signing in, usually minutes, on an
-address nobody has been told yet. Recommended fix: an `OWNER_CLAIM_CODE`
-environment variable that the Deploy button prompts for, which
-`/onboarding` asks for and a server function checks before granting the
-role (constant-time compare, refused while unset). Setup would generate and
-set it. The cost is one extra field for the installer. The alternative is to
-accept the window and document "claim the owner account immediately after
-deploying".
+Setup (2026-10-14, first PR): `scripts/setup.mjs` treated "an owner exists" as
+success, so a stranger who claimed first was reported as a finished install.
+Setup and its final checks now require the owner to be exactly `owner.email`
+and print recovery SQL otherwise.
+
+Browser (decision taken by the project owner: claim code). Migration
+`20261014010000_sec05_owner_claim_code.sql` revokes `claim_owner_access()` from
+`authenticated` and adds `claim_owner_access_for(_user_id)`, service role
+only, same lock and single-shot rule. `/onboarding` now asks for a code and
+calls `claimOwnerAccess` (`ownership.functions.ts`), which compares it with
+the `OWNER_CLAIM_CODE` environment variable in constant time before granting
+through the service role. An unset or short (under 12 characters) code
+refuses every claim: unset must never fall back to first come. The Deploy
+button prompts for the variable. `npm run setup` does not need it: it claims
+with the service-role key, which is the stronger proof of being the
+installer.
+
+**Verified.** New suite `supabase/tests/rls-owner-claim.sql`, 9 checks, proven
+to fail on the pre-fix tree at _"a signed-in stranger cannot call
+claim_owner_access() directly (statement was allowed)"_. Covers anon, the
+service path working once, a second claim refused, and an unknown account.
+Unit tests for the code check in `src/lib/owner-claim.test.ts`: unset, too
+short, wrong, whitespace from copy and paste, case.
 
 ### [x] SEC-06 Suspension does not revoke backend authorization
 
@@ -654,3 +665,5 @@ happened, not just the end state.
   and fixed SEC-02b. Fixed PAY-01a and the setup half of SEC-05. History
   secret scan clean. Remaining: SEC-05 browser path (decision), branch
   protection (repository setting).
+- 2026-10-14: PR #9 merged. SEC-05 finished with the owner claim code the
+  project owner chose. Every audit finding is now fixed in code.

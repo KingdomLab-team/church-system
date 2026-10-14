@@ -61,9 +61,12 @@ Pick one:
 - **Simplest:** on this project's GitHub page click **Use this template**
   (or **Fork**; a free GitHub account), then open your copy in your assistant.
 - **Fewest accounts:** click
-  [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FKingdomLab-team%2Fchurch-system&project-name=my-church&repository-name=my-church-platform&products=%5B%7B%22type%22%3A%22integration%22%2C%22protocol%22%3A%22storage%22%2C%22productSlug%22%3A%22supabase%22%2C%22integrationSlug%22%3A%22supabase%22%7D%5D).
+  [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FKingdomLab-team%2Fchurch-system&project-name=my-church&repository-name=my-church-platform&env=OWNER_CLAIM_CODE&envDescription=A%20private%20code%20of%20at%20least%2012%20characters.%20You%20will%20enter%20it%20to%20claim%20owner%20access%2C%20so%20nobody%20else%20can.%20Save%20it%20in%20your%20password%20manager.&products=%5B%7B%22type%22%3A%22integration%22%2C%22protocol%22%3A%22storage%22%2C%22productSlug%22%3A%22supabase%22%2C%22integrationSlug%22%3A%22supabase%22%7D%5D).
   Vercel copies the project into your GitHub, creates the Supabase database
-  for you, and puts a first version online, all in the browser. Then open the
+  for you, and puts a first version online, all in the browser. It asks for
+  an **owner claim code**: make up a private code of at least 12 characters
+  and keep it. You enter it to claim owner access, so a stranger who finds
+  your new site cannot claim it first. Then open the
   new GitHub repo in your assistant and tell it the Vercel project name.
 
 ### 3. Paste this to your assistant

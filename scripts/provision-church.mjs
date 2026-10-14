@@ -338,6 +338,6 @@ step(
 );
 step(
   13,
-  'First owner:           visit /onboarding on the new site, sign up, click "Claim owner access" (works only while no owner exists), then fill in the church details. Hand ownership to the church later via Admin → Settings → Roles → "Make owner".',
+  'First owner:           set OWNER_CLAIM_CODE (12+ random characters) in the hosting environment and redeploy, then visit /onboarding on the new site, sign up, enter the code and click "Claim owner access" (works only while no owner exists), then fill in the church details. Hand ownership to the church later via Admin → Settings → Roles → "Make owner".',
 );
 if (!didWork) console.log("\n(Re-run with --write-config and/or --env to scaffold files.)");
