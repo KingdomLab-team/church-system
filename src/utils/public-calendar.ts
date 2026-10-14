@@ -21,6 +21,8 @@ export type PublicCalKind =
 
 export interface PublicCalItem {
   id: string;
+  /** The underlying events row, for items that come from one (built-in registration). */
+  eventId?: string;
   kind: PublicCalKind;
   title: string;
   description: string | null;
@@ -100,6 +102,7 @@ export function buildPublicCalendarItems(opts: {
         o.eventType === "retreat" ? "retreat" : o.isService ? "service" : "event";
       out.push({
         id: `${ev.id}-${o.occurrenceDate}`,
+        eventId: ev.id,
         kind,
         title: o.title,
         description: o.description,

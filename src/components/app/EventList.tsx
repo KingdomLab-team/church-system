@@ -10,6 +10,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
+import { EventRegistrationForm } from "@/components/EventRegistrationForm";
 
 /** Tappable calendar rows; details open in a bottom sheet. */
 export function EventList({ items }: { items: PublicCalItem[] }) {
@@ -72,7 +73,7 @@ export function EventList({ items }: { items: PublicCalItem[] }) {
       <Drawer open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <DrawerContent>
           {open && (
-            <div className="pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <div className="max-h-[85vh] overflow-y-auto pb-[calc(1rem+env(safe-area-inset-bottom))]">
               <DrawerHeader className="text-left">
                 <span
                   className={`inline-block w-fit rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${KIND_BADGE[open.kind].className}`}
@@ -109,6 +110,14 @@ export function EventList({ items }: { items: PublicCalItem[] }) {
                   <p className="pt-2 leading-relaxed text-muted-foreground">{open.description}</p>
                 )}
               </div>
+              {/* Built-in registration. Renders nothing for an event that has
+                  none, so ordinary calendar entries are unchanged. Members
+                  could previously only see details here, never register. */}
+              {open.eventId && (
+                <div className="px-4 pt-4">
+                  <EventRegistrationForm eventId={open.eventId} />
+                </div>
+              )}
               {open.registrationUrl && (
                 <div className="px-4 pt-4">
                   <Button asChild className="h-12 w-full text-base" variant="hero">

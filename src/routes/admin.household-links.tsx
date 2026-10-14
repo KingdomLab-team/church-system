@@ -120,6 +120,12 @@ function HouseholdLinks() {
                         {row.address_display ?? "this household"}
                       </span>
                     </p>
+                    {row.their_address && (
+                      <p className="mt-0.5 text-sm text-muted-foreground">
+                        Address they entered:{" "}
+                        <span className="text-foreground">{row.their_address}</span>
+                      </p>
+                    )}
 
                     <div className="mt-3 space-y-1 text-sm">
                       {adults.length > 0 && (

@@ -44,11 +44,12 @@ const SECTIONS = [
 const ALL_KEYS = SECTIONS.flatMap((s) => s.fields.map((f) => f.key));
 
 function OnboardingPage() {
-  const { user, loading: authLoading, isSuperadmin } = useAuth();
+  const { user, loading: authLoading, isSuperadmin, isAdmin } = useAuth();
   const navigate = useNavigate();
   const [values, setValues] = useState<Record<string, string>>({});
   const [unclaimed, setUnclaimed] = useState<boolean | null>(null);
   const [claiming, setClaiming] = useState(false);
+  const [claimedNow, setClaimedNow] = useState(false);
   const [claimCode, setClaimCode] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -73,7 +74,12 @@ function OnboardingPage() {
     })();
   }, [authLoading, user, isSuperadmin]);
 
-  const owner = isSuperadmin || unclaimed === false;
+  // Owner means THIS person holds the owner role. It used to also be true for
+  // anyone once the site had an owner, so every signed-in member was told
+  // "You have owner access" and shown the settings form.
+  const owner = isSuperadmin || claimedNow;
+  // Admins may edit church details here as they can in Admin → Settings.
+  const canEdit = owner || isAdmin;
   const set = (k: string, v: string) => setValues((p) => ({ ...p, [k]: v }));
 
   async function claimOwner() {
@@ -93,6 +99,7 @@ function OnboardingPage() {
     }
     setClaimCode("");
     setUnclaimed(false);
+    setClaimedNow(true);
     // Refresh the session so the new admin/superadmin roles load app-wide.
     await supabase.auth.refreshSession();
     toast.success("You're now the owner of this instance.");
@@ -203,14 +210,17 @@ function OnboardingPage() {
               </>
             ) : (
               <p>
-                This instance already has an owner. Ask them to grant you an admin role to continue.
+                This site already has an owner.{" "}
+                {isAdmin
+                  ? "As an admin you can still update the church details below."
+                  : "Ask them to grant you an admin role if you need to change the church details."}
               </p>
             )}
           </CardContent>
         </Card>
 
         {/* Steps 2+ — church details (enabled once you have owner/admin access) */}
-        <fieldset disabled={!owner} className={owner ? "" : "opacity-50"}>
+        <fieldset disabled={!canEdit} className={canEdit ? "" : "opacity-50"}>
           <div className="space-y-6">
             {SECTIONS.map((section) => (
               <Card key={section.id}>
@@ -236,13 +246,13 @@ function OnboardingPage() {
               </Card>
             ))}
 
-            <BrandingCard readOnly={!owner} />
+            <BrandingCard readOnly={!canEdit} />
 
             <div className="flex items-center justify-between">
               <Button asChild variant="ghost">
                 <Link to="/admin">Skip for now</Link>
               </Button>
-              <Button onClick={finish} disabled={saving || !owner} size="lg">
+              <Button onClick={finish} disabled={saving || !canEdit} size="lg">
                 {saving ? "Saving…" : "Save & go to dashboard"}
                 <ArrowRight className="h-4 w-4" />
               </Button>

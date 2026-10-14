@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { CheckCircle2, Loader2, Ticket, Users } from "lucide-react";
@@ -115,6 +116,28 @@ export function EventRegistrationForm({ eventId }: { eventId: string }) {
           : openWindow.reason === "past"
             ? "Registration for this event has closed."
             : "Registration is not open."}
+      </div>
+    );
+  }
+
+  // Members-only and group events need a signed-in member. Say so up front
+  // rather than letting a visitor fill in the whole form only to be refused
+  // when they submit it. The server enforces this regardless (PAY-01a).
+  if (settings.audience !== "public" && !user) {
+    const here = typeof window !== "undefined" ? window.location.pathname : "/events";
+    return (
+      <div className="rounded-xl border border-border bg-card p-5 text-sm">
+        <h3 className="font-display text-xl text-primary">Register</h3>
+        <p className="mt-1 text-muted-foreground">
+          {settings.audience === "group"
+            ? "This event is for members of a group. Sign in to register."
+            : "This event is for church members. Sign in to register."}
+        </p>
+        <Button asChild className="mt-3">
+          <Link to="/login" search={{ redirect: here }}>
+            Sign in to register
+          </Link>
+        </Button>
       </div>
     );
   }

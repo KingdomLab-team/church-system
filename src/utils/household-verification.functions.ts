@@ -24,6 +24,12 @@ export type PendingHouseholdLink = {
   email: string | null;
   household_id: string;
   address_display: string | null;
+  /**
+   * The address this person typed on their own profile. Shown beside the
+   * household's address because the difference between the two (a different
+   * flat, a typo) is exactly what staff need to see before confirming.
+   */
+  their_address: string | null;
   /** Everyone else already on this household, so staff can see who they'd join. */
   household_members: Array<{ first_name: string | null; last_name: string | null; kind: string }>;
 };
@@ -40,7 +46,9 @@ export const listPendingHouseholdLinks = createServerFn({ method: "GET" })
 
     const { data: profiles, error } = await supabaseAdmin
       .from("profiles")
-      .select("id, first_name, last_name, email, household_id")
+      .select(
+        "id, first_name, last_name, email, household_id, home_address_line1, home_address_line2, home_city, home_state, home_postal_code",
+      )
       .is("household_verified_at", null)
       .not("household_id", "is", null);
     if (error) throw new Error(error.message);
@@ -51,7 +59,7 @@ export const listPendingHouseholdLinks = createServerFn({ method: "GET" })
     // Which of those households actually contain children? Only those are gated.
     const { data: members, error: membersError } = await supabaseAdmin
       .from("household_members")
-      .select("household_id, first_name, last_name, member_kind")
+      .select("household_id, first_name, last_name, member_kind, profile_id")
       .in("household_id", householdIds);
     if (membersError) throw new Error(membersError.message);
 
@@ -68,7 +76,12 @@ export const listPendingHouseholdLinks = createServerFn({ method: "GET" })
 
     const membersByHousehold = new Map<
       string,
-      Array<{ first_name: string | null; last_name: string | null; kind: string }>
+      Array<{
+        first_name: string | null;
+        last_name: string | null;
+        kind: string;
+        profile_id: string | null;
+      }>
     >();
     for (const m of members ?? []) {
       const hid = m.household_id as string;
@@ -78,6 +91,7 @@ export const listPendingHouseholdLinks = createServerFn({ method: "GET" })
         first_name: m.first_name,
         last_name: m.last_name,
         kind: m.member_kind as string,
+        profile_id: (m.profile_id as string | null) ?? null,
       });
       membersByHousehold.set(hid, list);
     }
@@ -91,7 +105,18 @@ export const listPendingHouseholdLinks = createServerFn({ method: "GET" })
         email: p.email,
         household_id: p.household_id as string,
         address_display: addressById.get(p.household_id as string) ?? null,
-        household_members: membersByHousehold.get(p.household_id as string) ?? [],
+        their_address:
+          [
+            [p.home_address_line1, p.home_address_line2].filter(Boolean).join(" "),
+            [p.home_city, p.home_state, p.home_postal_code].filter(Boolean).join(" "),
+          ]
+            .filter(Boolean)
+            .join(", ") || null,
+        // The person asking to join is not "already on" the household: their
+        // own row is created by the address match, before anyone confirms it.
+        household_members: (membersByHousehold.get(p.household_id as string) ?? [])
+          .filter((m) => m.profile_id !== p.id)
+          .map(({ first_name, last_name, kind }) => ({ first_name, last_name, kind })),
       }))
       .sort(
         (a, b) =>

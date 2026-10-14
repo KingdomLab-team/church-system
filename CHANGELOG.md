@@ -66,6 +66,21 @@ each are in `docs/LAUNCH_READINESS.md`.
   no longer reachable. `npm run setup` also refuses to report success if
   somebody other than the owner you named holds the owner role.
 
+### Fixed after live testing
+
+- **Members can register for events from the app.** The app's event sheet
+  showed details only; it now carries the same registration form as the
+  public event page.
+- **Members-only events ask visitors to sign in** instead of letting them fill
+  in the whole form and refusing it on submit.
+- **/onboarding no longer tells every signed-in person they have owner
+  access.** Once a site has an owner, others see "This site already has an
+  owner"; admins can still edit the church details there.
+- **Household Links shows the address the person entered** next to the
+  family's address, and no longer lists the person asking to join as already
+  on the household. A different flat number is exactly what staff need to
+  spot before confirming.
+
 ### New home
 
 - The template now lives at
