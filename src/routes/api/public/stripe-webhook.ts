@@ -121,6 +121,7 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
                 stripeSessionId: String(s.id),
                 paymentIntentId: s.payment_intent ? String(s.payment_intent) : null,
                 amountPaidCents: Number(s.amount_total ?? 0),
+                holdId: s.metadata?.hold_id ? String(s.metadata.hold_id) : null,
               });
               if (result.status === "created" && result.registrationId) {
                 try {

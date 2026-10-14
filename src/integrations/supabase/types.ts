@@ -1730,8 +1730,9 @@ export type Database = {
           id: string;
           payload: NonNullable<Json>;
           quantity: number;
+          released_at: string | null;
           settings_id: string;
-          stripe_checkout_session_id: string;
+          stripe_checkout_session_id: string | null;
           ticket_type_id: string | null;
         };
         Insert: {
@@ -1743,8 +1744,9 @@ export type Database = {
           id?: string;
           payload?: NonNullable<Json>;
           quantity?: number;
+          released_at?: string | null;
           settings_id: string;
-          stripe_checkout_session_id: string;
+          stripe_checkout_session_id?: string | null;
           ticket_type_id?: string | null;
         };
         Update: {
@@ -1756,8 +1758,9 @@ export type Database = {
           id?: string;
           payload?: NonNullable<Json>;
           quantity?: number;
+          released_at?: string | null;
           settings_id?: string;
-          stripe_checkout_session_id?: string;
+          stripe_checkout_session_id?: string | null;
           ticket_type_id?: string | null;
         };
         Relationships: [
@@ -5495,6 +5498,35 @@ export type Database = {
         Args: { _id: string; _uid: string };
         Returns: boolean;
       };
+      claim_event_hold: {
+        Args: {
+          _amount_cents: number;
+          _created_by?: string;
+          _event_id: string;
+          _expires_at: string;
+          _hold_id?: string;
+          _payload: Json;
+          _quantity: number;
+          _settings_id: string;
+          _stripe_checkout_session_id?: string;
+          _ticket_type_id?: string;
+        };
+        Returns: {
+          hold_id: string;
+          outcome: string;
+        }[];
+      };
+      claim_free_registration_seat: {
+        Args: {
+          _quantity: number;
+          _settings_id: string;
+          _waitlist_enabled: boolean;
+        };
+        Returns: {
+          outcome: string;
+          waitlist_position: number;
+        }[];
+      };
       claim_owner_access: { Args: Record<PropertyKey, never>; Returns: Json };
       claim_scheduled_jobs: {
         Args: { _limit: number; _worker: string };
@@ -5675,6 +5707,10 @@ export type Database = {
       };
       normalize_state: { Args: { _state: string }; Returns: string };
       owner_unclaimed: { Args: Record<PropertyKey, never>; Returns: boolean };
+      purge_released_event_holds: {
+        Args: { _older_than_days?: number };
+        Returns: number;
+      };
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number };
         Returns: {
@@ -5686,6 +5722,10 @@ export type Database = {
       recompute_household_label: {
         Args: { p_household: string };
         Returns: undefined;
+      };
+      release_stale_event_holds: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
       };
       revoke_household_membership: {
         Args: { _profile_id: string };

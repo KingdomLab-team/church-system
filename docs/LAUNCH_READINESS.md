@@ -12,8 +12,8 @@ anything.
   small, they all gate the same launch decision, and separate branches would
   make this tracker conflict on every merge.
 - **PR:** https://github.com/KingdomLab-team/church-system/pull/1 (draft)
-- **Last updated:** 2026-10-13. All four P0s on `main`. PR #3 and PR #4 in
-  review. PAY-01 and PAY-03 on `payments/pay-01-03`, stacked on PR #4.
+- **Last updated:** 2026-10-13. All four P0s on `main`. PRs #3, #4, #5 in
+  review. PAY-02 on `payments/pay-02-capacity`, stacked on PR #5.
 
 ## Status legend
 
@@ -311,11 +311,58 @@ authentication: a public event must still accept a guest, so
 `requireSupabaseAuth` cannot simply be added. Needs an end-to-end browser test,
 which this environment cannot run.
 
-### [ ] PAY-02 Capacity, holds and payment confirmation are not atomic
+### [x] PAY-02 Capacity, holds and payment confirmation are not atomic
 
-Capacity checked separately from insert, so two buyers can take the last seat.
-Checkout created before the local hold. Hold expiry not aligned with Stripe
-Checkout expiry. Cleanup can delete a hold before a late payment lands.
+**Fixed.** Four separate problems in one flow.
+
+**The capacity race.** `event_seats_taken()` was called, weighed in application
+code, and a row inserted afterwards. Two people clicking at once both read "one
+seat left" and both got it. `claim_event_hold()` and
+`claim_free_registration_seat()` now take a row lock on the event's settings row
+and count inside it. The settings row is the natural lock: one per event, and
+every seat for that event is counted through it.
+
+**The order was backwards.** The handler's own comment said the hold is created
+before the Stripe session "so the seat is reserved the moment the person
+commits". The code did the opposite. A failed hold insert left the person with a
+live checkout URL for a seat nobody held; paying it took their money with no
+place booked. The hold is now created first, which needed
+`stripe_checkout_session_id` to become nullable (it does not exist until Stripe
+has been called). A hold whose checkout fails is released at once.
+
+**Expiry was not aligned.** The Stripe session now carries `expires_at` matched
+to the hold, clamped to Stripe's 30-minute minimum, so Stripe cannot take money
+for a seat that went back on the shelf.
+
+**The sweep deleted the payload.** The hold carries the ONLY copy of the
+registration payload (Stripe metadata caps at 500 characters). Deleting an
+expired hold meant a late payment had nothing to build a registration from:
+money taken, no place booked, no record of what was asked for. Holds are now
+*released* — the seat returns immediately, the payload survives — and
+`purge_released_event_holds()` deletes them after a fortnight, past any bank
+transfer or dispute. The webhook also falls back to the `hold_id` in Stripe
+metadata, so a hold that never got stamped with a session id is still findable.
+
+Seat counting now ignores released holds and treats an expired one as released
+immediately, so capacity never depends on a cron job being punctual.
+
+**One real bug found while building this:** `claim_free_registration_seat` has
+an OUT parameter named `waitlist_position`, and an unqualified reference to the
+column of the same name inside the body is ambiguous. Caught by the new suite.
+
+**Known remaining narrowness, deliberately not closed:** PostgREST runs each RPC
+in its own transaction, so the free-registration claim returns its decision and
+releases the lock before the application inserts the row. That window is now
+microseconds rather than a Stripe round trip. Closing it entirely means moving
+the whole registration insert into SQL, attendees and promo bookkeeping
+included. Recorded in the migration so nobody rediscovers it.
+
+**Verified.** New suite `supabase/tests/rls-event-capacity.sql`, 17 checks,
+which fails without the migration. Covers the third buyer being refused when two
+live holds fill the event, a family of four refused outright at a three-seat
+event rather than two of them getting in, an expired hold ceasing to count
+before the sweep runs, a released hold keeping its payload, purge sparing a
+recent release, waitlist positions, and an uncapped event taking everyone.
 
 ### [x] PAY-03 Donation webhooks acknowledge failed writes
 
@@ -456,3 +503,5 @@ happened, not just the end state.
   open security finding; it needs a bootstrap-secret design call.
 - 2026-10-13: PAY-01 and PAY-03 fixed and regression-tested. PAY-02 (capacity
   atomicity) is next; PAY-01a and SEC-05 need input.
+- 2026-10-13: PAY-02 fixed and regression-tested. Remaining: OPS-01, REL-02,
+  and PAY-01a and SEC-05, which need Andrew.
