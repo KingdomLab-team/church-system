@@ -200,6 +200,56 @@ function serviceHeaders(env) {
   return { apikey: key, Authorization: `Bearer ${key}` };
 }
 
+/**
+ * Emails of every account holding the owner (superadmin) role, read with the
+ * service-role key. Null when the lookup itself fails, so a caller can tell
+ * "could not check" from "nobody".
+ *
+ * SEC-05: "an owner exists" is not the same as "OUR owner exists". The owner
+ * role goes to whoever claims it first, and the site is live before this
+ * script's owner step runs, so a stranger who found the new address in that
+ * window would otherwise be reported as a successful setup.
+ */
+async function ownerEmails(env) {
+  const roles = await http(
+    `${env.SUPABASE_URL}/rest/v1/user_roles?select=user_id&role=eq.superadmin`,
+    {
+      headers: serviceHeaders(env),
+    },
+  );
+  if (!roles.ok || !Array.isArray(roles.json)) return null;
+  const emails = [];
+  for (const { user_id } of roles.json) {
+    const u = await http(`${env.SUPABASE_URL}/auth/v1/admin/users/${user_id}`, {
+      headers: serviceHeaders(env),
+    });
+    if (!u.ok) return null;
+    emails.push(String(u.json?.email ?? "").toLowerCase());
+  }
+  return emails;
+}
+
+/** Throws unless the install's owner is exactly the email setup was given. */
+async function assertExpectedOwner(env, expectedEmail) {
+  const emails = await ownerEmails(env);
+  if (!emails) throw new Error("Could not read who owns this install (service-role lookup failed)");
+  const expected = String(expectedEmail ?? "").toLowerCase();
+  const strangers = emails.filter((e) => e !== expected);
+  if (!emails.includes(expected) || strangers.length) {
+    throw new Error(
+      [
+        `This install's owner is not ${expectedEmail}.`,
+        `Owner role held by: ${emails.join(", ") || "(nobody)"}.`,
+        "Someone may have claimed the site before setup did. Do not invite anyone yet.",
+        "In the Supabase SQL editor, remove the role from the wrong account:",
+        "  DELETE FROM public.user_roles WHERE role IN ('superadmin','admin')",
+        "    AND user_id = (SELECT id FROM auth.users WHERE email = '<their email>');",
+        "then run: npm run setup",
+      ].join("\n"),
+    );
+  }
+}
+
 async function rpc(env, fn, { key, token, body = {} } = {}) {
   const apikey = key ?? env.SUPABASE_PUBLISHABLE_KEY;
   return http(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
@@ -715,7 +765,8 @@ const STEPS = [
       const email = ctx.state.answers["owner.email"];
       const unclaimed = await rpc(env, "owner_unclaimed");
       if (unclaimed.ok && unclaimed.json === false) {
-        log.ok("An owner has already claimed this install");
+        await assertExpectedOwner(env, email);
+        log.ok(`${email} already owns this install`);
         return;
       }
       const password = generatePassword(20);
@@ -751,6 +802,7 @@ const STEPS = [
       if (!claim.ok) throw new Error(`claim_owner_access failed: ${claim.text.slice(0, 200)}`);
       const check = await rpc(env, "owner_unclaimed");
       if (check.json !== false) throw new Error("The owner claim did not stick");
+      await assertExpectedOwner(env, email);
       mkdirSync(STATE_DIR, { recursive: true });
       writeFileSync(
         OWNER_PASSWORD_FILE,
@@ -1063,8 +1115,12 @@ const STEPS = [
         key: env.SUPABASE_SERVICE_ROLE_KEY,
       });
       add(Number(applied.json) >= expected, `Database has all ${expected} migrations`);
-      const owner = await rpc(env, "owner_unclaimed");
-      add(owner.json === false, "Owner account claimed");
+      const owners = await ownerEmails(env);
+      const ownerEmail = String(ctx.state.answers?.["owner.email"] ?? "").toLowerCase();
+      add(
+        Array.isArray(owners) && owners.length > 0 && owners.every((e) => e === ownerEmail),
+        `Owner account claimed by ${ownerEmail || "the expected owner"} and nobody else`,
+      );
       const diff = supabase([
         "config",
         "diff",
