@@ -12,9 +12,9 @@ anything.
   small, they all gate the same launch decision, and separate branches would
   make this tracker conflict on every merge.
 - **PR:** https://github.com/KingdomLab-team/church-system/pull/1 (draft)
-- **Last updated:** 2026-10-13. All four P0s on `main`. SEC-02a, SETUP-01,
-  SETUP-02 and REL-01 in review on
-  `security/sec-02a-household-review`.
+- **Last updated:** 2026-10-13. All four P0s on `main`. PR #3 in review
+  (SEC-02a, SETUP-01, SETUP-02, REL-01). SEC-06 and SEC-07 on
+  `security/sec-05-07`, stacked on PR #3.
 
 ## Status legend
 
@@ -212,18 +212,63 @@ superadmin exists but not that the caller is the intended installer.
 install as success. Needs a single-use installation secret or a privileged
 bootstrap before public access, plus verification of the expected owner.
 
-### [ ] SEC-06 Suspension does not revoke backend authorization
+### [x] SEC-06 Suspension does not revoke backend authorization
 
-`src/hooks/useAuth.tsx` signs suspended users out in the UI, but
-`src/integrations/supabase/auth-middleware.ts` validates JWT claims without
-checking suspension, and `is_staff` stays true. Needs an active-account check
-in backend authorization and in the RLS helpers, plus session revocation.
+**Fixed** at both layers.
 
-### [ ] SEC-07 Directory address privacy preference bypassed
+SQL, `20261013230000_sec06_suspension_revokes_access.sql`: `has_role()`,
+`is_staff()` and `is_superadmin()` now join `profiles` and return false for a
+suspended or archived account. `current_household_id()` gets the same treatment,
+carrying the SEC-02 verification rule forward unchanged, so a suspended member
+cannot keep reaching their household's children through PostgREST. Every
+household, giving, check-in and admin policy in the schema goes through one of
+these four functions, which is why this is a small diff.
 
-`src/utils/directory.functions.ts` honours `share_address_in_directory` for one
-field while always returning `household_address`. `households.functions.ts`
-needs matching enforcement. Must hold for raw JSON responses, not just the UI.
+The role row is deliberately kept. Suspension revokes authority; it does not
+quietly delete the record of who held it. The INNER JOIN also means a role row
+with no profile grants nothing.
+
+Server, `src/integrations/supabase/auth-middleware.ts`: a valid token is not an
+active account. The middleware now reads the caller's own profile (readable by
+its owner under RLS, so no service-role key) and rejects a suspended or archived
+one. A failed read is treated as suspended rather than waved through, because
+this check exists for the case where someone has been removed from a position of
+trust.
+
+That file carried a "automatically generated, do not edit" header. Nothing in
+the repo generates it; the header is left over from scaffolding and has been
+corrected.
+
+**Verified.** New suite `supabase/tests/rls-suspension.sql`, 12 checks. Proven
+to fail without the migration at *"a suspended admin is no longer staff"*.
+Covers a baseline where the roles do work, so a pass cannot be the helper
+returning false for everyone; direct queries with a token still in hand;
+archiving; family access; and reinstatement, because a suspension you cannot
+undo is its own outage.
+
+### [x] SEC-07 Directory address privacy preference bypassed
+
+**Fixed**, and the underlying cause was two code paths disagreeing rather than
+one missing check.
+
+`directory.functions.ts` honoured the setting for `address` and returned
+`household_address` unconditionally right beside it. A household address IS the
+person's address, so a member who turned sharing off still had their street in
+the directory. `households.functions.ts` never consulted the setting at all and
+returned every household's address to any eligible member.
+
+The rule now lives once, in `src/lib/directory-privacy.ts`, and both views call
+it. A household address is shown to non-staff only when EVERY member on it has
+opted in: one address, several residents, and a housemate cannot consent on
+someone else's behalf. A household with no profiles counts as nobody having
+consented. Staff keep the operational view, since a display preference is not an
+access boundary against the church office.
+
+Both fixes are in the server functions, so they hold for raw JSON responses and
+not only the UI.
+
+**Verified.** 7 new unit tests, including the case the whole fix is about: one
+resident opting out hides the address from everyone. 605 tests total.
 
 ---
 
@@ -353,3 +398,5 @@ happened, not just the end state.
   a screen to confirm families with children.
 - 2026-10-13: SETUP-01, SETUP-02 and REL-01 done. Remaining: SEC-05 to SEC-07,
   PAY-01 to PAY-03, OPS-01, REL-02.
+- 2026-10-13: SEC-06 and SEC-07 fixed and regression-tested. SEC-05 is the last
+  open security finding; it needs a bootstrap-secret design call.
