@@ -179,6 +179,14 @@ function AdminLayout() {
   const location = useLocation();
   // Editors-only (no admin/leader): show a content-only console.
   const editorOnly = canEditContent && !isStaff;
+  // Offer "claim owner access" on the no-access screen only while the site
+  // genuinely has no owner. The claim itself is locked server-side (SEC-05);
+  // this just stops pointing members at a door that is already shut.
+  const [ownerUnclaimed, setOwnerUnclaimed] = useState(false);
+  useEffect(() => {
+    if (loading || !user || isStaff || canEditContent) return;
+    void supabase.rpc("owner_unclaimed").then(({ data }) => setOwnerUnclaimed(data === true));
+  }, [loading, user, isStaff, canEditContent]);
   // When the CRM product area is off (website-only install), even staff/owners
   // are scoped to the website-content surfaces. Settings stays available so
   // branding + site content remain editable.
@@ -387,12 +395,14 @@ function AdminLayout() {
               <Link to="/">Home</Link>
             </Button>
           </div>
-          <p className="mt-4 text-xs text-muted-foreground">
-            Setting up this site for the first time?{" "}
-            <Link to="/onboarding" className="text-gold hover:underline">
-              Claim owner access →
-            </Link>
-          </p>
+          {ownerUnclaimed && (
+            <p className="mt-4 text-xs text-muted-foreground">
+              Setting up this site for the first time?{" "}
+              <Link to="/onboarding" className="text-gold hover:underline">
+                Claim owner access →
+              </Link>
+            </p>
+          )}
         </div>
       </div>
     );

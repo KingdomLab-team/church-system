@@ -1,4 +1,4 @@
-import { useEffect, useState, createContext, useContext, ReactNode } from "react";
+import { useEffect, useRef, useState, createContext, useContext, ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { installServerFnAuthFetch } from "@/integrations/supabase/serverfn-auth";
@@ -34,6 +34,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [roles, setRoles] = useState<Role[]>([]);
   const [affiliation, setAffiliation] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // Roles load after the session. Until they arrive a staff member looks like
+  // a plain member, so every role-gated screen flashed "Staff access only"
+  // for a few seconds on a direct page load. `loading` covers both now.
+  const [profileLoading, setProfileLoading] = useState(false);
+  const loadedUserId = useRef<string | null>(null);
 
   useEffect(() => {
     // Never let an auth/Supabase failure take down the whole app — the public
@@ -44,8 +49,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data: sub } = supabase.auth.onAuthStateChange((_event, sess) => {
         setSession(sess);
         if (sess?.user) {
+          if (loadedUserId.current !== sess.user.id) setProfileLoading(true);
           setTimeout(() => loadProfile(sess.user.id), 0);
         } else {
+          loadedUserId.current = null;
           setRoles([]);
           setAffiliation(null);
         }
@@ -55,8 +62,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .getSession()
         .then(({ data }) => {
           setSession(data.session);
-          if (data.session?.user) loadProfile(data.session.user.id);
+          if (data.session?.user && loadedUserId.current !== data.session.user.id)
+            setProfileLoading(true);
           setLoading(false);
+          if (data.session?.user) void loadProfile(data.session.user.id);
         })
         .catch((e) => {
           console.error("[auth] Could not load session; continuing signed-out", e);
@@ -70,6 +79,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   async function loadProfile(userId: string) {
+    try {
+      await loadProfileInner(userId);
+    } finally {
+      // Roles for this user are known from here on. Later reloads (the hourly
+      // token refresh) happen silently, so an open form is never unmounted.
+      loadedUserId.current = userId;
+      setProfileLoading(false);
+    }
+  }
+
+  async function loadProfileInner(userId: string) {
     const [{ data: rolesData }, { data: profileData }] = await Promise.all([
       supabase.from("user_roles").select("role").eq("user_id", userId),
       supabase
@@ -83,6 +103,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profileData?.archived_at
           ? "This account has been removed. Please contact the church office."
           : "Your account has been suspended. Please contact the church office.",
+        // Stays until dismissed: a toast that fades in seconds was the only
+        // explanation a suspended person got for being signed out.
+        { duration: Infinity },
       );
       await supabase.auth.signOut();
       setRoles([]);
@@ -97,7 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session,
     user: session?.user ?? null,
     roles,
-    loading,
+    loading: loading || profileLoading,
     isStaff: roles.includes("admin") || roles.includes("leader"),
     isAdmin: roles.includes("admin"),
     isSuperadmin: roles.includes("superadmin"),

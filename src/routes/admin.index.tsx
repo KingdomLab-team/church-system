@@ -108,7 +108,10 @@ function Dashboard() {
     { label: "Database & auth are live", done: true },
     { label: "Connect Card on the public Visit page creates contacts automatically", done: true },
     { label: "Add Twilio credentials in Settings to enable SMS", done: !!integ?.twilio },
-    { label: "Add SMTP credentials in Settings to enable email campaigns", done: !!integ?.resend },
+    {
+      label: "Add your Resend API key in Settings to turn on email",
+      done: !!integ?.resend,
+    },
     { label: "Add Stripe keys to enable online giving", done: givingEnabled },
     { label: "Add YouTube channel ID to auto-sync sermons", done: !!integ?.youtube },
   ];

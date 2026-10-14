@@ -37,6 +37,7 @@ import {
   deleteSermonNotes,
 } from "@/utils/sermon-notes.functions";
 import { SermonNotesView } from "@/components/sermons/SermonNotesView";
+import { isNoCaptionsError, NO_CAPTIONS_HELP } from "@/lib/sermon-notes-status";
 
 interface Sermon {
   id: string;
@@ -350,16 +351,20 @@ export function SermonsManager() {
                     {(() => {
                       const n = notesMap[s.id];
                       if (!n) return null;
-                      const cls =
-                        n.generation_status === "ready"
+                      const noCaptions =
+                        n.generation_status === "failed" && isNoCaptionsError(n.error_message);
+                      const cls = noCaptions
+                        ? "bg-muted text-muted-foreground"
+                        : n.generation_status === "ready"
                           ? n.is_hidden
                             ? "bg-muted text-muted-foreground"
                             : "bg-emerald-500/15 text-emerald-700"
                           : n.generation_status === "failed"
                             ? "bg-destructive/15 text-destructive"
                             : "bg-yellow-500/15 text-yellow-700";
-                      const label =
-                        n.generation_status === "ready"
+                      const label = noCaptions
+                        ? "No captions"
+                        : n.generation_status === "ready"
                           ? n.is_hidden
                             ? "Notes hidden"
                             : "Notes ready"
@@ -388,11 +393,16 @@ export function SermonsManager() {
                       .filter(Boolean)
                       .join(" · ") || "—"}
                   </div>
-                  {notesMap[s.id]?.error_message && (
-                    <div className="truncate text-[11px] text-destructive">
-                      {notesMap[s.id].error_message}
-                    </div>
-                  )}
+                  {notesMap[s.id]?.error_message &&
+                    (isNoCaptionsError(notesMap[s.id].error_message) ? (
+                      <div className="truncate text-[11px] text-muted-foreground">
+                        {NO_CAPTIONS_HELP}
+                      </div>
+                    ) : (
+                      <div className="truncate text-[11px] text-destructive">
+                        {notesMap[s.id].error_message}
+                      </div>
+                    ))}
                 </div>
                 <div className="flex items-center gap-1">
                   <Button

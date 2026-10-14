@@ -1,3 +1,4 @@
+import { formatAxisDollars } from "@/lib/giving";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
@@ -176,12 +177,7 @@ function GivingByFund({ data }: { data: Reports["giving_by_fund"] }) {
           <BarChart data={chart}>
             <CartesianGrid vertical={false} />
             <XAxis dataKey="month" tickLine={false} axisLine={false} />
-            <YAxis
-              tickLine={false}
-              axisLine={false}
-              width={56}
-              tickFormatter={(v: number) => `$${Math.round(v / 1000)}k`}
-            />
+            <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={formatAxisDollars} />
             <ChartTooltip content={<ChartTooltipContent />} />
             <ChartLegend content={<ChartLegendContent />} />
             {data.funds.map((f) => (
@@ -233,12 +229,7 @@ function GivingYoy({ data }: { data: Reports["giving_yoy"] }) {
         <LineChart data={chart}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} />
-          <YAxis
-            tickLine={false}
-            axisLine={false}
-            width={56}
-            tickFormatter={(v: number) => `$${Math.round(v / 1000)}k`}
-          />
+          <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={formatAxisDollars} />
           <ChartTooltip content={<ChartTooltipContent />} />
           <ChartLegend content={<ChartLegendContent />} />
           <Line

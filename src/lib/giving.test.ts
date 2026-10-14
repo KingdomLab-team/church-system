@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatAxisDollars,
   countsTowardGiving,
   donationStatus,
   failedOnly,
@@ -214,5 +215,18 @@ describe("a year's statement with unsettled gifts", () => {
     ];
     expect(givingYears(onlyFailed)).not.toContain(2019);
     expect(givingYears(onlyFailed)).toContain(2026);
+  });
+});
+
+describe("formatAxisDollars", () => {
+  it("shows small amounts as dollars instead of a row of $0k", () => {
+    expect(formatAxisDollars(0)).toBe("$0");
+    expect(formatAxisDollars(250)).toBe("$250");
+    expect(formatAxisDollars(999)).toBe("$999");
+  });
+  it("abbreviates thousands and millions without trailing zeros", () => {
+    expect(formatAxisDollars(1000)).toBe("$1k");
+    expect(formatAxisDollars(1500)).toBe("$1.5k");
+    expect(formatAxisDollars(2_400_000)).toBe("$2.4M");
   });
 });
