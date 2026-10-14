@@ -108,6 +108,23 @@ const AppCheckoutInput = z.object({
 });
 
 /**
+ * The giver's VERIFIED email, from auth.users, not profiles.email.
+ *
+ * SEC-03: profiles.email is an ordinary profile field a member can edit. Using
+ * it to look up a Stripe customer meant typing somebody else's address was
+ * enough to be handed their billing account. auth.users.email is the address
+ * Supabase actually confirmed, so it is the only one identity may rest on.
+ */
+async function verifiedEmail(userId: string): Promise<string | null> {
+  const { data, error } = await supabaseAdmin.auth.admin.getUserById(userId);
+  if (error) return null;
+  const email = data.user?.email?.trim().toLowerCase();
+  // An unconfirmed address proves nothing, so it does not count as identity.
+  if (!email || !data.user?.email_confirmed_at) return null;
+  return email;
+}
+
+/**
  * Signed-in giving from the app. Attaches the giver's Stripe customer (found
  * or created by email and remembered on the profile) so returning givers get
  * their saved payment methods, and links the gift to the account.
@@ -120,16 +137,19 @@ export const createAppGivingCheckout = createServerFn({ method: "POST" })
     if (!cfg) return { ok: false as const, error: "Online giving isn't configured yet." };
     const { data: prof } = await supabaseAdmin
       .from("profiles")
-      .select("email, first_name, last_name, stripe_customer_id")
+      .select("first_name, last_name, stripe_customer_id")
       .eq("id", context.userId)
       .maybeSingle();
 
+    // Verified address only. profiles.email is user-editable (SEC-03).
+    const email = await verifiedEmail(context.userId);
+
     let customer = prof?.stripe_customer_id ?? null;
-    if (!customer && prof?.email) {
+    if (!customer && email) {
       const found = await findOrCreateCustomer({
         secretKey: cfg.secretKey,
-        email: prof.email,
-        name: `${prof.first_name ?? ""} ${prof.last_name ?? ""}`.trim() || undefined,
+        email,
+        name: `${prof?.first_name ?? ""} ${prof?.last_name ?? ""}`.trim() || undefined,
       });
       if ("id" in found) {
         customer = found.id;
@@ -148,7 +168,7 @@ export const createAppGivingCheckout = createServerFn({ method: "POST" })
       recurring: data.recurring,
       allowBankTransfer: await bankTransferEnabled(),
       customer: customer ?? undefined,
-      customerEmail: customer ? undefined : (prof?.email ?? undefined),
+      customerEmail: customer ? undefined : (email ?? undefined),
       clientReferenceId: context.userId,
       ...returnUrls(base, "app"),
     });
@@ -164,19 +184,26 @@ export const createBillingPortalSession = createServerFn({ method: "POST" })
     if (!cfg) return { ok: false as const, error: "Online giving isn't configured yet." };
     const { data: prof } = await supabaseAdmin
       .from("profiles")
-      .select("email, stripe_customer_id")
+      .select("stripe_customer_id")
       .eq("id", context.userId)
       .maybeSingle();
     let customer = prof?.stripe_customer_id ?? null;
-    if (!customer && prof?.email) {
-      // Gifts given before the app existed still created a Stripe customer by email.
-      const found = await findOrCreateCustomer({ secretKey: cfg.secretKey, email: prof.email });
-      if ("id" in found) {
-        customer = found.id;
-        await supabaseAdmin
-          .from("profiles")
-          .update({ stripe_customer_id: customer })
-          .eq("id", context.userId);
+    if (!customer) {
+      // Gifts given before the app existed still created a Stripe customer by
+      // email, so a lookup is the only way to reunite a giver with their
+      // history. It runs against the VERIFIED address from auth.users and never
+      // against profiles.email, which the giver can edit: matching on an
+      // editable field handed out other people's billing portals (SEC-03).
+      const email = await verifiedEmail(context.userId);
+      if (email) {
+        const found = await findOrCreateCustomer({ secretKey: cfg.secretKey, email });
+        if ("id" in found) {
+          customer = found.id;
+          await supabaseAdmin
+            .from("profiles")
+            .update({ stripe_customer_id: customer })
+            .eq("id", context.userId);
+        }
       }
     }
     if (!customer)

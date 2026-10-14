@@ -11,8 +11,8 @@ anything.
   finding, one PR). A single branch was chosen deliberately: the fixes are
   small, they all gate the same launch decision, and separate branches would
   make this tracker conflict on every merge.
-- **PR:** _(link added once opened)_
-- **Last updated:** 2026-10-13, after SEC-04.
+- **PR:** https://github.com/KingdomLab-team/church-system/pull/1 (draft)
+- **Last updated:** 2026-10-13, after SEC-03.
 
 ## Status legend
 
@@ -109,7 +109,7 @@ matches become staff-facing suggestions only.
 join another family, read its children, or alter authorized pickups. Test
 includes two unrelated residents at an identical street address.
 
-### [ ] SEC-03 User-editable fields determine Stripe billing-portal ownership
+### [x] SEC-03 User-editable fields determine Stripe billing-portal ownership
 
 **Problem.** `profiles.stripe_customer_id`
 (`20260912000400_profiles_stripe_customer.sql`) is a plain column, absent from
@@ -122,8 +122,32 @@ looking up a Stripe customer by the equally editable profile email.
 ID, enforced in SQL as well as in the server function. Drop the email fallback
 or gate it behind verified identity.
 
-**Acceptance.** Raw PostgREST writes cannot change the mapping; knowing another
-donor's email or customer ID cannot produce their portal URL.
+**Fixed** in two halves, because the finding has two halves.
+
+SQL, `20261013210200_sec03_stripe_customer_immutable.sql`: `stripe_customer_id`
+is added to `profiles_prevent_privileged_self_update()`, above the staff
+bail-out so it is server-owned for **everyone**, staff included. Staff have no
+reason to repoint a giver at a different Stripe customer from a profile form,
+and the portal trusts the column absolutely. The guard restores the old value
+silently, matching the other privileged columns.
+
+Code, `src/utils/giving.functions.ts`: a new `verifiedEmail()` helper reads
+`auth.users` through the admin API and returns the address only if
+`email_confirmed_at` is set. Both the checkout path and the billing-portal path
+now use it instead of `profiles.email`. The portal's lookup fallback is kept,
+because givers who gave before the app existed genuinely need it, but it now
+rests on an address Supabase confirmed rather than one the giver typed.
+
+**Verified.** New suite `supabase/tests/rls-stripe-customer.sql`, 5 checks.
+Proven to fail without the migration at *"a member cannot claim another giver's
+Stripe customer"*. Covers claiming another giver's customer ID, clearing your
+own to reach the lookup fallback, staff repointing someone, that ordinary
+profile editing still works, and that the service role can still record a
+mapping. Full gate green.
+
+Left deliberately alone: `profiles.email` stays user-editable. It is a contact
+field and people legitimately change it. The fix is that identity no longer
+rests on it.
 
 ### [x] SEC-04 "Self-cancel" policy permits financial and seat tampering
 
@@ -263,3 +287,5 @@ happened, not just the end state.
   reproducible against the pre-fix tree before closing it.
 - 2026-10-13: SEC-04 fixed and regression-tested, also confirmed reproducible
   before the fix. Next up SEC-03, then SEC-02 (the big one).
+- 2026-10-13: SEC-03 fixed, both the SQL guard and the identity source in code.
+  Draft PR #1 opened. Next: SEC-02, the household trust rebuild.
