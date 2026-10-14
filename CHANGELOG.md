@@ -9,6 +9,12 @@ Admin → Settings → Ownership and at `/api/version`.
 
 ### Security: update before your church goes live
 
+- **Vercel refuses to deploy until you update.** `@tanstack/react-start`
+  1.168.56 has a cross-site scripting flaw (CVE-2026-102989), and Vercel now
+  blocks deployments that include it ("Build Failed ... Update to 1.168.60 or
+  later"). This release pins 1.168.61. Do not set Vercel's
+  `DANGEROUSLY_DEPLOY_VULNERABLE_TANSTACK_START_XSS` override.
+
 A pre-release audit found problems that let an ordinary member reach other
 families' data or pay less than they owed. All are fixed here. Details for
 each are in `docs/LAUNCH_READINESS.md`.
