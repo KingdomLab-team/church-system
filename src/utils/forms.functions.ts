@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "./admin.server";
 import { notifyTrigger } from "./notifications.server";
+import { optionalAuthUserId } from "./optional-auth.server";
 import {
   CUSTOM_FIELD_TYPES,
   formatCustomFieldValue,
@@ -84,18 +85,6 @@ async function countSubmissions(formId: string): Promise<number> {
     .select("id", { count: "exact", head: true })
     .eq("form_id", formId);
   return count ?? 0;
-}
-
-/** Optional identity for public server functions: a bearer token, if present. */
-async function optionalUserId(): Promise<string | null> {
-  try {
-    const auth = getRequest()?.headers.get("authorization") ?? "";
-    if (!auth.startsWith("Bearer ")) return null;
-    const { data } = await supabaseAdmin.auth.getUser(auth.slice(7));
-    return data.user?.id ?? null;
-  } catch {
-    return null;
-  }
 }
 
 async function clientIpHash(): Promise<string | null> {
@@ -185,7 +174,7 @@ export const submitForm = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!row) throw new Error("This form does not exist.");
     const form = toForm(row);
-    const userId = await optionalUserId();
+    const userId = await optionalAuthUserId();
     if (form.login_required && !userId) throw new Error("Please sign in to fill out this form.");
 
     const [{ data: fieldRows }, count, ipHash] = await Promise.all([

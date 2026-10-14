@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { optionalAuthUserId } from "@/utils/optional-auth.server";
 import {
   applyPromo,
   availableTickets,
@@ -201,9 +202,14 @@ export type StartRegistrationResult =
  */
 export const startRegistration = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => RegisterInput.parse(i))
-  .handler(async ({ data, context }): Promise<StartRegistrationResult> => {
+  .handler(async ({ data }): Promise<StartRegistrationResult> => {
     // Optional auth: a public event may be registered for by a guest.
-    const userId = (context as { userId?: string } | undefined)?.userId ?? null;
+    //
+    // PAY-01a: this used to read context.userId, which nothing populated
+    // because the function has no middleware. Every caller was a guest, so a
+    // members-only event refused signed-in members and a member's registration
+    // was never linked to their account.
+    const userId = await optionalAuthUserId();
 
     const { data: settings } = await supabaseAdmin
       .from("event_registration_settings")
