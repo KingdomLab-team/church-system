@@ -12,7 +12,8 @@ anything.
   small, they all gate the same launch decision, and separate branches would
   make this tracker conflict on every merge.
 - **PR:** https://github.com/KingdomLab-team/church-system/pull/1 (draft)
-- **Last updated:** 2026-10-13, after SEC-03.
+- **Last updated:** 2026-10-13. SEC-01, SEC-03 and SEC-04 landed. SEC-02
+  designed and blocked on a product decision.
 
 ## Status legend
 
@@ -86,7 +87,7 @@ member, admin and anon are all denied read, enqueue, delete and DLQ-move, and
 the worker still reads its batch. Full gate green: typecheck clean, lint 0
 errors, 587 tests, 98 migrations, all 16 RLS suites.
 
-### [ ] SEC-02 A self-edited address grants access to another family's children
+### [~] SEC-02 A self-edited address grants access to another family's children
 
 **Problem.** `profiles_assign_household()`
 (`20260509030928_973e8649-...sql`) assigns `home_household_id` by matching a
@@ -105,9 +106,48 @@ skill.
 membership needs an explicit, staff- or server-established link. Address
 matches become staff-facing suggestions only.
 
-**Acceptance.** Changing address, apartment, email or `household_id` cannot
-join another family, read its children, or alter authorized pickups. Test
-includes two unrelated residents at an identical street address.
+**Blast radius mapped.** `current_household_id()`
+(`20260506002727_e34f627f-...sql`) is one line: `SELECT household_id FROM
+profiles WHERE id = auth.uid()`. Twenty-four policy clauses across five
+migrations hang off it, covering `profiles`, `households`, `household_members`,
+`children`, `authorized_pickups`, `restricted_pickups` and four storage object
+policies for child photos. Every one of them inherits the address-match trust.
+
+**Proposed fix: make household membership verified, not inferred.**
+
+Add `profiles.household_verified_at`. `current_household_id()` returns the
+household only when that stamp is set. The address trigger keeps writing
+`household_id`, because staff genuinely want address grouping, but it clears
+the verification stamp whenever the address changes. An address match becomes a
+suggestion, which is all it ever should have been.
+
+Verification is granted when one of these holds:
+
+- the matched household is empty: no other members, no children. Nothing to
+  steal, so self-service still works for the common case of a family joining a
+  church for the first time;
+- staff confirm the person into the household;
+- an existing `child_link_requests` approval comes through. That table and its
+  approval flow already exist in `20260508151229_5b74db26-...sql`, so this
+  reuses machinery rather than inventing it.
+
+**Open decision, needs Andrew.** This changes onboarding: a member who moves in
+with an existing church family no longer joins their household by typing the
+address, they wait for staff to confirm. That is the correct security posture
+and it is a real UX cost. The alternative is to verify only households that
+contain children, leaving childless households on address matching. Narrower
+blast radius, more surface left open, and a rule that is harder to explain.
+
+**Backfill decision, also needs Andrew.** Existing rows: stamp them all
+verified, or leave them unverified and make staff confirm each one? Stamping
+them verified preserves any wrongly-joined account that already exists.
+Pre-launch with no production churches, stamping verified is the low-friction
+answer; for an install with real families it is not.
+
+**Acceptance when built.** Changing address, apartment, email or `household_id`
+cannot join another family, read its children, or alter authorized pickups.
+Test includes two unrelated residents at an identical street address, and
+apartment line 2 differing while line 1 matches.
 
 ### [x] SEC-03 User-editable fields determine Stripe billing-portal ownership
 
@@ -289,3 +329,6 @@ happened, not just the end state.
   before the fix. Next up SEC-03, then SEC-02 (the big one).
 - 2026-10-13: SEC-03 fixed, both the SQL guard and the identity source in code.
   Draft PR #1 opened. Next: SEC-02, the household trust rebuild.
+- 2026-10-13: SEC-02 blast radius mapped and a fix designed. Stopped before
+  implementing: it changes onboarding UX and needs a backfill call, both of
+  which are Andrew's to make, not mine.
