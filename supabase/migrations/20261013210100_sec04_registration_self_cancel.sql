@@ -1,6 +1,6 @@
 -- SEC-04: a registrant may cancel, not rewrite what they owe.
 --
--- 20260916000000_event_registrations.sql carried this policy:
+-- 20260916000001_event_registrations.sql carried this policy:
 --
 --   CREATE POLICY "People cancel their own registration"
 --     ON public.event_registrations FOR UPDATE TO authenticated

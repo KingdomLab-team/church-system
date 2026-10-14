@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { createHash } from "crypto";
+import { deviceTypeFromUserAgent, osFromUserAgent } from "@/lib/user-agent";
 
 export const Route = createFileRoute("/r/$slug")({
   server: {
@@ -29,16 +30,10 @@ export const Route = createFileRoute("/r/$slug")({
           "";
         const ipHash = ipRaw ? createHash("sha256").update(ipRaw).digest("hex").slice(0, 32) : null;
 
-        let device: string | null = null;
-        let os: string | null = null;
-        try {
-          const { UAParser } = await import("ua-parser-js");
-          const parsed = new UAParser(ua).getResult();
-          device = parsed.device.type ?? "desktop";
-          os = parsed.os.name ?? null;
-        } catch {
-          // ignore
-        }
+        // REL-01: was ua-parser-js, which is AGPL at v2 and cannot ship inside
+        // an MIT project a church is told it owns outright.
+        const device: string = deviceTypeFromUserAgent(ua);
+        const os: string | null = osFromUserAgent(ua);
 
         // Fire-and-forget log; don't block redirect on insert failure.
         void supabaseAdmin.from("qr_scans").insert({

@@ -50,6 +50,7 @@ import { Route as AdminEventsRouteImport } from './routes/admin.events'
 import { Route as AdminFacilitiesRouteImport } from './routes/admin.facilities'
 import { Route as AdminGivingRouteImport } from './routes/admin.giving'
 import { Route as AdminGroupsRouteImport } from './routes/admin.groups'
+import { Route as AdminHouseholdLinksRouteImport } from './routes/admin.household-links'
 import { Route as AdminHouseholdsRouteImport } from './routes/admin.households'
 import { Route as AdminImportRouteImport } from './routes/admin.import'
 import { Route as AdminMembershipRouteImport } from './routes/admin.membership'
@@ -331,6 +332,11 @@ const AdminGivingRoute = AdminGivingRouteImport.update({
 const AdminGroupsRoute = AdminGroupsRouteImport.update({
   id: '/groups',
   path: '/groups',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminHouseholdLinksRoute = AdminHouseholdLinksRouteImport.update({
+  id: '/household-links',
+  path: '/household-links',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminHouseholdsRoute = AdminHouseholdsRouteImport.update({
@@ -767,6 +773,7 @@ export interface FileRoutesByFullPath {
   '/admin/facilities': typeof AdminFacilitiesRoute
   '/admin/giving': typeof AdminGivingRoute
   '/admin/groups': typeof AdminGroupsRoute
+  '/admin/household-links': typeof AdminHouseholdLinksRoute
   '/admin/households': typeof AdminHouseholdsRouteWithChildren
   '/admin/import': typeof AdminImportRoute
   '/admin/membership': typeof AdminMembershipRoute
@@ -884,6 +891,7 @@ export interface FileRoutesByTo {
   '/admin/facilities': typeof AdminFacilitiesRoute
   '/admin/giving': typeof AdminGivingRoute
   '/admin/groups': typeof AdminGroupsRoute
+  '/admin/household-links': typeof AdminHouseholdLinksRoute
   '/admin/import': typeof AdminImportRoute
   '/admin/membership': typeof AdminMembershipRoute
   '/admin/people': typeof AdminPeopleRoute
@@ -1004,6 +1012,7 @@ export interface FileRoutesById {
   '/admin/facilities': typeof AdminFacilitiesRoute
   '/admin/giving': typeof AdminGivingRoute
   '/admin/groups': typeof AdminGroupsRoute
+  '/admin/household-links': typeof AdminHouseholdLinksRoute
   '/admin/households': typeof AdminHouseholdsRouteWithChildren
   '/admin/import': typeof AdminImportRoute
   '/admin/membership': typeof AdminMembershipRoute
@@ -1126,6 +1135,7 @@ export interface FileRouteTypes {
     | '/admin/facilities'
     | '/admin/giving'
     | '/admin/groups'
+    | '/admin/household-links'
     | '/admin/households'
     | '/admin/import'
     | '/admin/membership'
@@ -1243,6 +1253,7 @@ export interface FileRouteTypes {
     | '/admin/facilities'
     | '/admin/giving'
     | '/admin/groups'
+    | '/admin/household-links'
     | '/admin/import'
     | '/admin/membership'
     | '/admin/people'
@@ -1362,6 +1373,7 @@ export interface FileRouteTypes {
     | '/admin/facilities'
     | '/admin/giving'
     | '/admin/groups'
+    | '/admin/household-links'
     | '/admin/households'
     | '/admin/import'
     | '/admin/membership'
@@ -1778,6 +1790,13 @@ declare module '@tanstack/react-router' {
       path: '/groups'
       fullPath: '/admin/groups'
       preLoaderRoute: typeof AdminGroupsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/household-links': {
+      id: '/admin/household-links'
+      path: '/household-links'
+      fullPath: '/admin/household-links'
+      preLoaderRoute: typeof AdminHouseholdLinksRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/households': {
@@ -2366,6 +2385,7 @@ interface AdminRouteChildren {
   AdminFacilitiesRoute: typeof AdminFacilitiesRoute
   AdminGivingRoute: typeof AdminGivingRoute
   AdminGroupsRoute: typeof AdminGroupsRoute
+  AdminHouseholdLinksRoute: typeof AdminHouseholdLinksRoute
   AdminHouseholdsRoute: typeof AdminHouseholdsRouteWithChildren
   AdminImportRoute: typeof AdminImportRoute
   AdminMembershipRoute: typeof AdminMembershipRoute
@@ -2407,6 +2427,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminFacilitiesRoute: AdminFacilitiesRoute,
   AdminGivingRoute: AdminGivingRoute,
   AdminGroupsRoute: AdminGroupsRoute,
+  AdminHouseholdLinksRoute: AdminHouseholdLinksRoute,
   AdminHouseholdsRoute: AdminHouseholdsRouteWithChildren,
   AdminImportRoute: AdminImportRoute,
   AdminMembershipRoute: AdminMembershipRoute,

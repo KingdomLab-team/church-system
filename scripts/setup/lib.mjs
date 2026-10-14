@@ -307,6 +307,9 @@ export function siteUrlLines(siteUrl) {
   const base = String(siteUrl ?? "").replace(/\/+$/, "");
   return {
     PUBLIC_SITE_URL: base,
+    // The client bundle renders canonical links and og:url, so it needs the
+    // origin too, and only VITE_-prefixed vars reach it (SETUP-02).
+    VITE_PUBLIC_SITE_URL: base,
     SUPABASE_AUTH_HOOK_URL: base ? `${base}/api/email/auth/webhook` : "",
     SUPABASE_AUTH_REDIRECT_URLS: base ? `${base}/**` : "",
   };

@@ -170,9 +170,19 @@ describe("Vercel", () => {
   it("derives the auth lines from the site URL", () => {
     expect(siteUrlLines("https://grace.org/")).toEqual({
       PUBLIC_SITE_URL: "https://grace.org",
+      VITE_PUBLIC_SITE_URL: "https://grace.org",
       SUPABASE_AUTH_HOOK_URL: "https://grace.org/api/email/auth/webhook",
       SUPABASE_AUTH_REDIRECT_URLS: "https://grace.org/**",
     });
+  });
+
+  // SETUP-02. The client bundle renders canonical links, og:url and sitemap
+  // entries, and Vite only injects VITE_-prefixed variables into it. If these
+  // two ever drift apart, a church ships the template's example domain in
+  // every canonical link while the server knows its real address.
+  it("gives the client bundle the same origin as the server", () => {
+    const lines = siteUrlLines("https://grace.org");
+    expect(lines.VITE_PUBLIC_SITE_URL).toBe(lines.PUBLIC_SITE_URL);
   });
 
   it("picks the stable production alias, not the one-off deployment", () => {
