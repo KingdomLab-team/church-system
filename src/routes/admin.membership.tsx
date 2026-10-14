@@ -393,6 +393,15 @@ function AccountManagement() {
   }, [loadActive, loadArchived]);
 
   async function onSuspend(p: ManagedProfile) {
+    // Reactivating is harmless; suspending signs the person out everywhere, so
+    // a mis-tap next to Remove and Delete should not be one click away.
+    if (
+      !p.is_suspended &&
+      !window.confirm(
+        `Suspend ${p.email ?? "this user"}? They will be signed out and lose portal access until you reactivate them.`,
+      )
+    )
+      return;
     setBusy(p.id);
     try {
       await setSuspended({ data: { user_id: p.id, suspended: !p.is_suspended } });

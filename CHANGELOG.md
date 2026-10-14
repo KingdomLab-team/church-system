@@ -81,6 +81,19 @@ each are in `docs/LAUNCH_READINESS.md`.
   on the household. A different flat number is exactly what staff need to
   spot before confirming.
 
+- **Staff no longer see "Staff access only" for a few seconds** when opening
+  an admin page directly. The app now waits for a person's roles before
+  deciding what they may see.
+- **The no-access screen only offers "Claim owner access" while a site has no
+  owner.** The claim itself was already locked (SEC-05).
+- **Suspending someone asks for confirmation**, and the suspended person's
+  "contact the church office" message stays on screen until dismissed.
+- **Sermons with no YouTube captions show a calm "No captions" note** with
+  what to do, instead of a red "Notes failed" and a technical error.
+- **The directory explains itself to non-members** instead of saying
+  "Forbidden". Giving report axes show "$250" instead of a row of "$0k". The
+  dashboard asks for a Resend key, matching Email Center, not "SMTP".
+
 ### New home
 
 - The template now lives at

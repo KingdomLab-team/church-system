@@ -46,7 +46,10 @@ export const getMemberDirectory = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { userId } = context;
     const v = await viewerInfo(userId);
-    if (!v.allowed) throw new Error("Forbidden");
+    if (!v.allowed)
+      throw new Error(
+        "The church directory is for members. Once the church office confirms your membership, it will appear here.",
+      );
 
     // Staff role lookup
     const { data: allRoles } = await supabaseAdmin.from("user_roles").select("user_id, role");

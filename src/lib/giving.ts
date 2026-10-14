@@ -154,3 +154,15 @@ export function givingYears(rows: DonationLike[]): number[] {
 export function ytdTotal(rows: DonationLike[], now = new Date()): number {
   return summarizeYear(rows, now.getFullYear()).total_cents;
 }
+
+/**
+ * Compact dollar labels for a chart axis. Rounding everything to thousands
+ * printed "$0k" on every tick for a church whose weekly giving is under a
+ * thousand dollars, which is most of them.
+ */
+export function formatAxisDollars(dollars: number): string {
+  const abs = Math.abs(dollars);
+  if (abs >= 1_000_000) return `$${+(dollars / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1000) return `$${+(dollars / 1000).toFixed(1)}k`;
+  return `$${Math.round(dollars)}`;
+}
