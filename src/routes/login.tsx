@@ -1,3 +1,4 @@
+import { DemoLogin } from "@/components/DemoLogin";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { Eye, EyeOff } from "lucide-react";
@@ -188,6 +189,8 @@ function LoginPage() {
               becomes the site owner (super admin). You'll claim ownership on the next screen.
             </div>
           )}
+
+          {mode === "signin" && <DemoLogin />}
 
           <form className="mt-6 space-y-4" onSubmit={onSubmit}>
             {mode === "signup" && (

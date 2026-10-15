@@ -94,6 +94,17 @@ each are in `docs/LAUNCH_READINESS.md`.
   "Forbidden". Giving report axes show "$250" instead of a row of "$0k". The
   dashboard asks for a Resend key, matching Email Center, not "SMTP".
 
+### Public demo mode
+
+- **A demo anyone can explore, admin console included.** Builds with
+  `VITE_DEMO_MODE=true` show a "demo site, fictional data" banner linking to
+  the repository and one-click "Explore as a church admin / member" buttons
+  on the sign-in page. `supabase/demo/showcase.sql` creates the demo logins,
+  protects them from being locked or deleted, and resets the database every
+  night. See `docs/DEMO.md`. Real installs are unaffected: the build flag is
+  off by default and the script refuses to run on a database not marked as a
+  demo.
+
 ### New home
 
 - The template now lives at

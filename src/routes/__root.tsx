@@ -1,3 +1,4 @@
+import { DemoBanner } from "@/components/DemoBanner";
 import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
@@ -124,6 +125,7 @@ function RootComponent() {
             {/* Needs both the feature flag and the signed-in user, so it sits
                 inside both. Collapses to a no-op when multi-site is off. */}
             <CampusProvider>
+              <DemoBanner />
               <ImpersonationBanner />
               <Outlet />
               <Toaster />
