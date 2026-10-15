@@ -10,6 +10,8 @@ import { seoLinks, faqJsonLd, type QA } from "@/lib/seo";
 import { FaqSection } from "@/components/site/FaqSection";
 import { useChurchSettings } from "@/hooks/useChurchSettings";
 import { CampaignProgress } from "@/components/site/CampaignProgress";
+import { useFeatures } from "@/hooks/useFeatures";
+import { DEMO_GIVING_NOTICE } from "@/lib/demo";
 
 // Starter giving FAQ — generic, church-editable copy. Shared between the visible
 // accordion and the FAQPage JSON-LD so the structured data matches the page.
@@ -69,6 +71,7 @@ function GivePage() {
   const [fund, setFund] = useState(funds[0]);
   const [recurring, setRecurring] = useState(false);
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  const { demo } = useFeatures();
   const [bankTransfer, setBankTransfer] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const fetchStatus = useServerFn(getGivingStatus);
@@ -108,6 +111,10 @@ function GivePage() {
 
   const onGive = async () => {
     if (!enabled) {
+      if (demo) {
+        toast.info(DEMO_GIVING_NOTICE.title, { description: DEMO_GIVING_NOTICE.body });
+        return;
+      }
       toast.info("Online giving is coming soon", {
         description:
           "We're finalizing our secure payment setup. In the meantime, please give in person on Sunday or mail a check to the church office. Thank you!",
@@ -146,11 +153,25 @@ function GivePage() {
               <Clock className="h-5 w-5" />
             </span>
             <div>
-              <div className="font-display text-lg text-primary">Online giving is coming soon</div>
-              <p className="mt-1 text-sm text-muted-foreground">
-                We're finalizing our secure payment setup. Until then, you can give in person on
-                Sunday morning or mail a check to the church office. Thank you for your generosity.
-              </p>
+              {demo ? (
+                <>
+                  <div className="font-display text-lg text-primary">
+                    {DEMO_GIVING_NOTICE.title}
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">{DEMO_GIVING_NOTICE.body}</p>
+                </>
+              ) : (
+                <>
+                  <div className="font-display text-lg text-primary">
+                    Online giving is coming soon
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    We're finalizing our secure payment setup. Until then, you can give in person on
+                    Sunday morning or mail a check to the church office. Thank you for your
+                    generosity.
+                  </p>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -260,7 +281,9 @@ function GivePage() {
             {submitting
               ? "Redirecting to secure checkout…"
               : blocked
-                ? "Coming soon"
+                ? demo
+                  ? "Off in this demo"
+                  : "Coming soon"
                 : `Give ${custom ? `$${custom}` : amount ? `$${amount}` : ""} ${recurring ? "monthly" : ""}`.trim()}
           </Button>
 

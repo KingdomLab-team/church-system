@@ -417,7 +417,7 @@ function HomePage() {
                 <Heart className="h-3.5 w-3.5" />
                 You're Invited
               </div>
-              <h2 className="font-display text-4xl text-primary md:text-6xl">
+              <h2 className="font-display text-4xl text-primary-foreground md:text-6xl">
                 {t(homeCta.title)}
                 <span className="block text-gold">{t(homeCta.titleAccent)}</span>
               </h2>

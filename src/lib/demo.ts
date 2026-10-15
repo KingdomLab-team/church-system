@@ -34,3 +34,13 @@ export type DemoRole = keyof typeof DEMO_ACCOUNTS;
 
 /** Where the banner sends people who want the platform for their own church. */
 export const DEMO_REPO_URL = community.docsUrl.replace(/#.*$/, "");
+
+/**
+ * What the giving pages say in demo mode. A demo has no Stripe keys (nothing
+ * can be charged), so the usual "coming soon" notice would mislead someone
+ * evaluating the platform.
+ */
+export const DEMO_GIVING_NOTICE = {
+  title: "Online giving is switched off in this demo",
+  body: "On your church's site, people give here by card or bank transfer, one-time or monthly, as soon as you connect a free Stripe account. Nothing in this demo can be charged.",
+} as const;
