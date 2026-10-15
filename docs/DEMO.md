@@ -4,9 +4,9 @@ A showcase is a normal install of this platform with fictional data that
 anyone can click around, including the admin console, without signing up.
 Visitors can change anything; the database puts itself back every night.
 
-Nothing here affects a real church. Demo mode is off unless the build sets
-`VITE_DEMO_MODE=true`, and the database script refuses to run unless the
-database is marked as a demo.
+Nothing here affects a real church. Demo mode turns on only when the database
+is marked as a demo (`app_settings` key `demo.instance` = `true`, which the app
+never sets), and the database script refuses to run without that mark.
 
 ## What visitors get
 
@@ -44,8 +44,11 @@ database is marked as a demo.
    `supabase/demo/showcase.sql`. It creates the demo logins, the guards, the
    snapshot and the nightly job. Re-run it any time you change the demo data
    on purpose: it takes a fresh snapshot.
-4. In the hosting dashboard set `VITE_DEMO_MODE=true` and redeploy.
-5. Turn off sign-ups in Supabase.
+4. Turn off sign-ups in Supabase.
+
+The banner and demo buttons appear as soon as the database carries the mark;
+no hosting setting or redeploy is needed. (`VITE_DEMO_MODE=true` at build time
+also turns them on, for a demo whose database you cannot mark.)
 
 ## Keeping it awake
 

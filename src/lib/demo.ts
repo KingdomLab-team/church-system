@@ -2,8 +2,9 @@ import { community } from "@/config/community";
 
 /**
  * Showcase ("demo") mode, for a public demo install that people can click
- * around without signing up. Off unless the build sets VITE_DEMO_MODE=true, so
- * a real church never sees any of it.
+ * around without signing up. Off unless the build sets VITE_DEMO_MODE=true or
+ * the database is marked `demo.instance` (resolved as `ResolvedFeatures.demo`),
+ * so a real church never sees any of it.
  *
  * The demo accounts below exist only in the demo's own database, and their
  * passwords are deliberately public: anyone may use them. That database

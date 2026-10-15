@@ -72,6 +72,10 @@ export const PUBLIC_SETTING_KEYS = [
   "features.app",
   "features.services",
   "features.multiSite",
+  // Marks a public showcase install (docs/DEMO.md). Non-secret: it only turns
+  // on the "this is a demo" banner. Set by hand on a demo database, never by
+  // the app.
+  "demo.instance",
   // Per-page website flags (nav visibility) — runtime-overridable like the
   // area flags above; defaults come from the build-time tier preset.
   "features.sermons",
