@@ -16,6 +16,7 @@
 // PRODUCT gating — RLS still independently restricts CRM tables by staff role.
 
 import { churchConfig } from "@/config/church.config";
+import { DEMO_MODE } from "@/lib/demo";
 
 export interface ResolvedFeatures {
   /** The operational back office: /admin CRM sections, the app, /checkin. */
@@ -46,6 +47,13 @@ export interface ResolvedFeatures {
    * nav/footer (the routes stay reachable by URL). Runtime-overridable via
    * `features.<page>` keys so a church can trim its nav without a redeploy.
    */
+  /**
+   * Public showcase mode: the demo banner and one-click demo logins
+   * (docs/DEMO.md). On when the build sets VITE_DEMO_MODE=true OR the database
+   * carries the `demo.instance` marker that only a demo install sets, so a
+   * demo works without a hosting setting and a real church never sees it.
+   */
+  demo: boolean;
   pages: {
     sermons: boolean;
     giving: boolean;
@@ -82,6 +90,7 @@ export function resolveFeatures(raw: Raw = {}): ResolvedFeatures {
     // Never falls back to `crm`: a church that has not bought the tier does not
     // get it by owning the CRM.
     multiSite: pickBool(raw, "features.multiSite", f.multiSite ?? false),
+    demo: DEMO_MODE || pickBool(raw, "demo.instance", false),
     pages: {
       sermons: pickBool(raw, "features.sermons", f.sermons),
       giving: pickBool(raw, "features.giving", f.giving),

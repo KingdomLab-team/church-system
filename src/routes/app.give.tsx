@@ -19,6 +19,8 @@ import {
   parseDollarsToCents,
 } from "@/lib/giving";
 import { AppPageTitle } from "@/components/app/AppPage";
+import { useFeatures } from "@/hooks/useFeatures";
+import { DEMO_GIVING_NOTICE } from "@/lib/demo";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -57,6 +59,7 @@ function GivePage() {
     if (status === "cancelled") toast.info("No charge was made.");
   }, [status]);
 
+  const { demo } = useFeatures();
   const cents = custom !== "" ? parseDollarsToCents(custom) : preset != null ? preset * 100 : null;
   const valid = isValidGiftCents(cents);
 
@@ -116,10 +119,13 @@ function GivePage() {
             <Clock className="h-5 w-5" />
           </span>
           <div>
-            <div className="font-display text-lg text-primary">Online giving is coming soon</div>
+            <div className="font-display text-lg text-primary">
+              {demo ? DEMO_GIVING_NOTICE.title : "Online giving is coming soon"}
+            </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              Until then, you can give in person on Sunday or mail a check to the church office.
-              Thank you for your generosity.
+              {demo
+                ? DEMO_GIVING_NOTICE.body
+                : "Until then, you can give in person on Sunday or mail a check to the church office. Thank you for your generosity."}
             </p>
           </div>
         </div>

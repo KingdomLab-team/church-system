@@ -101,7 +101,10 @@ END $$;
 -- 2. Guards: one visitor cannot lock the next one out.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION demo_snapshot.guard_demo_auth_user()
-RETURNS trigger LANGUAGE plpgsql AS $$
+RETURNS trigger LANGUAGE plpgsql
+-- Runs as the owner: these fire for Supabase Auth's own role and for signed-in
+-- users, neither of whom may read the demo_snapshot schema.
+SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
     IF OLD.id = ANY (demo_snapshot.demo_login_ids()) THEN
@@ -121,7 +124,10 @@ CREATE TRIGGER demo_guard_auth_user BEFORE UPDATE OR DELETE ON auth.users
   FOR EACH ROW EXECUTE FUNCTION demo_snapshot.guard_demo_auth_user();
 
 CREATE OR REPLACE FUNCTION demo_snapshot.guard_demo_profile()
-RETURNS trigger LANGUAGE plpgsql AS $$
+RETURNS trigger LANGUAGE plpgsql
+-- Runs as the owner: these fire for Supabase Auth's own role and for signed-in
+-- users, neither of whom may read the demo_snapshot schema.
+SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
     IF OLD.id = ANY (demo_snapshot.demo_login_ids()) THEN
@@ -141,7 +147,10 @@ CREATE TRIGGER zz_demo_guard_profile BEFORE UPDATE OR DELETE ON public.profiles
   FOR EACH ROW EXECUTE FUNCTION demo_snapshot.guard_demo_profile();
 
 CREATE OR REPLACE FUNCTION demo_snapshot.guard_demo_roles()
-RETURNS trigger LANGUAGE plpgsql AS $$
+RETURNS trigger LANGUAGE plpgsql
+-- Runs as the owner: these fire for Supabase Auth's own role and for signed-in
+-- users, neither of whom may read the demo_snapshot schema.
+SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF current_setting('demo.resetting', true) = 'on' THEN
     RETURN COALESCE(OLD, NEW);
