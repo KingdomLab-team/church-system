@@ -11,7 +11,10 @@ never sets), and the database script refuses to run without that mark.
 ## What visitors get
 
 - A banner on every page: every name is fictional, changes reset nightly,
-  and a link to this repository.
+  and a link to this repository. Under it, a bright strip with **Explore as a
+  church admin** and **Explore as a church member** buttons, so nobody has to
+  guess that Sign In is the way in. Once signed in it offers a way back to
+  that view and a one-click switch to the other one.
 - On the sign-in page, **Explore as a church admin** and **Explore as a church
   member**: one click, no password to type. The accounts are
   `demo-admin@example.org` and `demo-member@example.org`, and their shared
