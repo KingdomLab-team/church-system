@@ -1,5 +1,4 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,17 +33,17 @@ type TabKind = "all" | Kind;
 const PER_PAGE = 25;
 
 const searchSchema = z.object({
-  tab: fallback(z.enum(["all", "prayer", "financial", "resource"]), "all").default("all"),
-  status: fallback(z.enum(["all", "open", "in_progress", "closed"]), "all").default("all"),
-  range: fallback(z.enum(["7", "30", "90", "all"]), "all").default("all"),
-  sort: fallback(z.enum(["newest", "oldest", "status"]), "newest").default("newest"),
-  q: fallback(z.string(), "").default(""),
-  page: fallback(z.number().int().min(1), 1).default(1),
+  tab: z.enum(["all", "prayer", "financial", "resource"]).default("all").catch("all"),
+  status: z.enum(["all", "open", "in_progress", "closed"]).default("all").catch("all"),
+  range: z.enum(["7", "30", "90", "all"]).default("all").catch("all"),
+  sort: z.enum(["newest", "oldest", "status"]).default("newest").catch("newest"),
+  q: z.string().default("").catch(""),
+  page: z.number().int().min(1).default(1).catch(1),
 });
 
 export const Route = createFileRoute("/admin/requests")({
   head: () => ({ meta: [{ title: "Prayer & Assistance · Admin" }] }),
-  validateSearch: zodValidator(searchSchema),
+  validateSearch: searchSchema,
   component: AdminRequestsPage,
 });
 
