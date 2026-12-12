@@ -16,7 +16,7 @@ describe("isCommunityCardHidden", () => {
 
 describe("community links", () => {
   it("are all https", () => {
-    for (const url of [community.docsUrl, community.issuesUrl, community.communityUrl]) {
+    for (const url of [community.docsUrl, community.issuesUrl, community.setupUrl]) {
       expect(url.startsWith("https://")).toBe(true);
     }
   });

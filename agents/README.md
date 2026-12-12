@@ -27,7 +27,7 @@ plain markdown.
 | ------------------------------------------------------------------ | ------------------------------------------------------- |
 | Source and docs                                                    | https://github.com/KingdomLab-team/church-system        |
 | Report a bug                                                       | https://github.com/KingdomLab-team/church-system/issues |
-| Kingdom Lab community (learning to run and customize this with AI) | https://kingdomlab.io/community                         |
+| Have Kingdom Lab set it up (one-time setup fee)                    | https://www.kingdomlab.io/church-management-software |
 
-The community is optional. Nothing in the platform depends on it, and there
+The paid setup is optional. Nothing in the platform depends on it, and there
 is no support desk behind the project; it is free and community-maintained.
