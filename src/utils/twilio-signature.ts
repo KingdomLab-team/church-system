@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 /**
  * Validate a Twilio webhook request signature.
@@ -28,4 +28,16 @@ export function validateTwilioSignature(
   } catch {
     return false;
   }
+}
+
+/**
+ * Constant-time check of the secret path segment on the Twilio webhook URLs.
+ * A plain `!==` returns early on the first differing character, which leaks
+ * how much of a guess was right. Hashing both sides first also hides length.
+ */
+export function webhookSecretMatches(provided: string | undefined, expected: string): boolean {
+  if (!expected || !provided) return false;
+  const a = createHash("sha256").update(provided).digest();
+  const b = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(a, b);
 }

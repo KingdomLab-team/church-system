@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import { requestOrigin } from "@/utils/request-origin.server";
 import { DEFAULT_CHURCH_NAME } from "@/lib/church-settings";
-import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { sendDonationReceiptByDonationId } from "./receipts.server";
@@ -13,10 +13,7 @@ const SendInput = z.object({
 });
 
 function originFromHeaders(): string {
-  const o = getRequestHeader("origin");
-  if (o) return o.replace(/\/$/, "");
-  const h = getRequestHeader("host");
-  return h ? `https://${h}` : "";
+  return requestOrigin();
 }
 
 async function isStaff(supabase: { from: (t: string) => any }, userId: string) {

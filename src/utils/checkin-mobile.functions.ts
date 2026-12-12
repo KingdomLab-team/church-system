@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeader } from "@tanstack/react-start/server";
+import { requestOrigin } from "@/utils/request-origin.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveTimeZone, TIMEZONE_SETTING_KEY } from "@/lib/timezone";
@@ -93,10 +93,7 @@ async function eligibleChildrenFor(supabase: SupabaseClient<Database>, userId: s
 }
 
 function origin(): string {
-  const o = getRequestHeader("origin");
-  if (o) return o.replace(/\/$/, "");
-  const host = getRequestHeader("host");
-  return host ? `https://${host}` : "";
+  return requestOrigin();
 }
 
 /** Everything the app screen needs: children, rooms, today's status, pending. */

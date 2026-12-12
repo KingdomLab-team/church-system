@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizePhone } from "@/utils/phone";
-import { validateTwilioSignature } from "@/utils/twilio-signature";
+import { validateTwilioSignature, webhookSecretMatches } from "@/utils/twilio-signature";
 
 function escapeXml(s: string) {
   return s.replace(
@@ -24,10 +24,7 @@ export const Route = createFileRoute("/api/public/twilio-voice/$secret")({
           ]);
         const cfg: Record<string, string> = {};
         for (const r of settings ?? []) cfg[r.key] = (r.value ?? "").trim();
-        if (
-          !cfg["twilio.public_webhook_secret"] ||
-          params.secret !== cfg["twilio.public_webhook_secret"]
-        ) {
+        if (!webhookSecretMatches(params.secret, cfg["twilio.public_webhook_secret"] ?? "")) {
           return new Response("Unauthorized", { status: 401 });
         }
 
