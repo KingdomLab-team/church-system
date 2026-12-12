@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeader } from "@tanstack/react-start/server";
+import { requestOrigin } from "@/utils/request-origin.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { DEFAULT_CHURCH_NAME } from "@/lib/church-settings";
@@ -33,20 +33,7 @@ async function checkStaff(supabase: { from: (table: string) => any }, userId: st
 }
 
 function originFromHeaders(): string {
-  const origin = getRequestHeader("origin");
-  if (origin) return origin.replace(/\/$/, "");
-  const referer = getRequestHeader("referer");
-  if (referer) {
-    try {
-      const u = new URL(referer);
-      return `${u.protocol}//${u.host}`;
-    } catch {
-      // ignore
-    }
-  }
-  const host = getRequestHeader("host");
-  if (host) return `https://${host}`;
-  return "";
+  return requestOrigin();
 }
 
 export const sendEmail = createServerFn({ method: "POST" })

@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeader } from "@tanstack/react-start/server";
+import { requestOrigin } from "@/utils/request-origin.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -28,10 +28,7 @@ export const getGivingStatus = createServerFn({ method: "GET" }).handler(async (
 });
 
 function origin(): string {
-  const o = getRequestHeader("origin");
-  if (o) return o.replace(/\/$/, "");
-  const host = getRequestHeader("host");
-  return host ? `https://${host}` : "";
+  return requestOrigin();
 }
 
 const MIN_CENTS = GIVING_MIN_CENTS;

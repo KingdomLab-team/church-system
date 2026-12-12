@@ -556,6 +556,28 @@ working rather than just rows existing.
 
 ## Release housekeeping
 
+### [x] SEC-08 Return links trusted the caller's Origin header
+
+Found in the pre-public audit, 2026-12-12. `createGivingCheckout` (public, no
+login), receipts, mobile check-in, background-check consent and email
+unsubscribe built returned links from the request's `Origin`/`Referer`/`Host`
+headers. A caller on any site could get a genuine Stripe checkout for the
+church whose success page was on the caller's domain.
+
+**Fixed.** One helper, `trustedOrigin()` in `src/lib/trusted-origin.ts`
+(unit-tested), used through `requestOrigin()` in
+`src/utils/request-origin.server.ts`. The request origin is used only when it
+is `PUBLIC_SITE_URL` (or its www. twin), one of this deployment's Vercel
+addresses, or localhost. Otherwise the configured site address wins. While the
+site address is still the template placeholder, the old behaviour is kept and
+Diagnostics already flags it.
+
+Same pass: the Twilio webhook path secret is compared in constant time
+(`webhookSecretMatches`), and production dependency advisories were cleared
+(`zod` 4, `seroval`, `sanitize-html`, `dompurify`, `source-map-js`, `vite`).
+The one left is `esbuild` 0.27.3, pinned by `wrangler` under `nitro`: a
+Windows dev-server issue, not in the deployed function.
+
 ### [x] REL-01 AGPL dependency in an MIT project
 
 **Fixed.** Dependency removed; `ua-parser-js` no longer appears in
@@ -667,3 +689,4 @@ happened, not just the end state.
   protection (repository setting).
 - 2026-10-14: PR #9 merged. SEC-05 finished with the owner claim code the
   project owner chose. Every audit finding is now fixed in code.
+- 2026-12-12: Pre-public audit. gitleaks over full history (every branch): 3 hits, all placeholders. SEC-08 fixed, constant-time Twilio secret check, dependency advisories cleared.

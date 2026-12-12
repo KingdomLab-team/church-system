@@ -7,6 +7,23 @@ Admin → Settings → Ownership and at `/api/version`.
 
 ## Unreleased
 
+### Security: pre-public audit (December 2026)
+
+- **Return links can no longer point at someone else's site (SEC-08).** The
+  public Give page, receipts, check-in, background-check consent and email
+  unsubscribe links were built from the address the request claimed to come
+  from. Anyone could ask for a real Stripe checkout for your church that
+  sent the giver on to a lookalike page afterwards. Links now use your
+  `PUBLIC_SITE_URL` unless the request came from that address, this Vercel
+  deployment, or localhost. **Make sure `PUBLIC_SITE_URL` is set** (Admin →
+  Settings → Diagnostics warns when it is not).
+- The secret in the Twilio SMS and voice webhook addresses is now compared in
+  constant time.
+- Dependency updates for published advisories: `zod` 4 (a memory-exhaustion
+  issue in validation), `seroval` (used to send page data to the browser),
+  `sanitize-html`, `dompurify`, `source-map-js` and `vite`. Nothing to do
+  beyond updating.
+
 ### Docs & help card
 
 - The admin dashboard card is now **Docs & help**. Its third link points to
