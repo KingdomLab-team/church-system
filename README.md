@@ -31,9 +31,9 @@ nobody can switch it off or raise the price.
 > only talk you through the [by-hand guide](docs/ONBOARDING.md), which takes
 > 2 to 3 hours instead of about 30 minutes.
 >
-> **Never used one of these?** The [Kingdom Lab community](https://kingdomlab.io/community)
-> is where to learn Claude Code and how to get real work done with AI. It is
-> optional; everything you need to set up is on this page.
+> **Rather not do it yourself?** [Kingdom Lab](https://www.kingdomlab.io/church-setup) will set the platform
+> up for your church for a one-time fee. It is optional; everything you need
+> to set it up yourself is on this page.
 
 **How long:** about **30 to 45 minutes** to a live site on a free
 `yourchurch.vercel.app` address, of which about **15 minutes is you**. Your
@@ -257,11 +257,11 @@ docs/                guides for churches, staff, agencies and contributors
 ## Keep going
 
 Everything you need to run this platform is in this repository and its docs.
-If you would like to get better at running and customizing it yourself with
-AI, and at using AI well beyond this project, that is what the Kingdom Lab
-community is for: churches and the people who help them, learning together.
-It is optional, and the platform never depends on it.
-https://kingdomlab.io/community
+If you would rather have it set up for you, Kingdom Lab does the setup for a
+church for a one-time fee: your site, the church management system and the
+member app, live on your own accounts. It is optional, and the platform never
+depends on it.
+https://www.kingdomlab.io/church-setup
 
 ## Contributing, security, license
 

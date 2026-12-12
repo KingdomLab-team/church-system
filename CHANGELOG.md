@@ -7,6 +7,14 @@ Admin → Settings → Ownership and at `/api/version`.
 
 ## Unreleased
 
+### Docs & help card
+
+- The admin dashboard card is now **Docs & help**. Its third link points to
+  Kingdom Lab's optional paid setup for churches instead of the Kingdom Lab
+  community, and the README, docs, agent guides and issue template say the
+  same. Nothing in the platform depends on it, and a church that hid the card
+  keeps it hidden.
+
 ### Security: update before your church goes live
 
 - **Vercel refuses to deploy until you update.** `@tanstack/react-start`

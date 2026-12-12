@@ -742,8 +742,7 @@ and what you see on the screen. Then:
   you see; it has the same docs you do and can usually sort it out.
 - **Think it's a bug in the platform?** Open an issue on GitHub:
   https://github.com/KingdomLab-team/church-system/issues
-- **Want to get good at running this yourself?** This project is free and
-  there is no support desk behind it. The Kingdom Lab community is where we
-  teach churches and the people who help them to run, customize, and get
-  more out of this platform with AI, plus how to use AI well beyond it:
-  https://kingdomlab.io/community
+- **Rather have someone set it up for you?** This project is free and there
+  is no support desk behind it. Kingdom Lab will set it up for your church
+  for a one-time fee, on your own accounts so you still own everything:
+  https://www.kingdomlab.io/church-setup

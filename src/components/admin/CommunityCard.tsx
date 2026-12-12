@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { BookOpen, Bug, GraduationCap, X } from "lucide-react";
+import { BookOpen, Bug, Wrench, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { COMMUNITY_CARD_HIDDEN_KEY, community, isCommunityCardHidden } from "@/config/community";
 
 /**
- * A small, dismissable "Learn & community" card on the admin dashboard: the
- * docs, where to report a bug, and the community where people learn to run
- * and customize the platform with AI. Hiding it writes
+ * A small, dismissable "Docs & help" card on the admin dashboard: the docs,
+ * where to report a bug, and Kingdom Lab's paid setup for churches that would
+ * rather not do it themselves. Hiding it writes
  * `community.card_hidden=true` to app_settings (admins only), so it stays
  * hidden for everyone on this install.
  */
@@ -53,11 +53,11 @@ export function CommunityCard({
       href: community.issuesUrl,
     },
     {
-      icon: GraduationCap,
-      label: community.communityName,
+      icon: Wrench,
+      label: community.setupName,
       description:
-        "Learn to run and customize this platform yourself with AI, and to use AI well beyond it. Optional.",
-      href: community.communityUrl,
+        "Kingdom Lab can set this platform up for your church for a one-time fee. Optional.",
+      href: community.setupUrl,
     },
   ];
 
@@ -75,10 +75,10 @@ export function CommunityCard({
           <X className="h-4 w-4" />
         </button>
       )}
-      <h2 className="font-display text-xl text-primary">Learn &amp; community</h2>
+      <h2 className="font-display text-xl text-primary">Docs &amp; help</h2>
       <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
         This platform is free and community-maintained. Here is where to read, where to report, and
-        where to keep learning.
+        where to get help setting it up.
       </p>
       <ul className="mt-4 grid gap-2 sm:grid-cols-3">
         {rows.map((r) => (
