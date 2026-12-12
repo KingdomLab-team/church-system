@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Have the platform set up for your church
-    url: https://www.kingdomlab.io/church-management-software
+    url: https://www.kingdomlab.io/church-setup
     about: This project is free and community-maintained, with no support desk. Kingdom Lab offers a paid, one-time setup for churches that would rather not do it themselves.
   - name: Security problem
     url: https://github.com/KingdomLab-team/church-system/blob/main/SECURITY.md

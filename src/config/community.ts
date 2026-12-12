@@ -15,7 +15,7 @@ export const community = {
   docsUrl: "https://github.com/KingdomLab-team/church-system#readme",
   issuesUrl: "https://github.com/KingdomLab-team/church-system/issues",
   setupName: "Have it set up for you",
-  setupUrl: "https://www.kingdomlab.io/church-management-software",
+  setupUrl: "https://www.kingdomlab.io/church-setup",
 } as const;
 
 export const COMMUNITY_CARD_HIDDEN_KEY = "community.card_hidden";

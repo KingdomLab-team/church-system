@@ -745,4 +745,4 @@ and what you see on the screen. Then:
 - **Rather have someone set it up for you?** This project is free and there
   is no support desk behind it. Kingdom Lab will set it up for your church
   for a one-time fee, on your own accounts so you still own everything:
-  https://www.kingdomlab.io/church-management-software
+  https://www.kingdomlab.io/church-setup

@@ -31,7 +31,7 @@ nobody can switch it off or raise the price.
 > only talk you through the [by-hand guide](docs/ONBOARDING.md), which takes
 > 2 to 3 hours instead of about 30 minutes.
 >
-> **Rather not do it yourself?** [Kingdom Lab](https://www.kingdomlab.io/church-management-software) will set the platform
+> **Rather not do it yourself?** [Kingdom Lab](https://www.kingdomlab.io/church-setup) will set the platform
 > up for your church for a one-time fee. It is optional; everything you need
 > to set it up yourself is on this page.
 
@@ -261,7 +261,7 @@ If you would rather have it set up for you, Kingdom Lab does the setup for a
 church for a one-time fee: your site, the church management system and the
 member app, live on your own accounts. It is optional, and the platform never
 depends on it.
-https://www.kingdomlab.io/church-management-software
+https://www.kingdomlab.io/church-setup
 
 ## Contributing, security, license
 
