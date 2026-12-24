@@ -26,6 +26,9 @@ Admin → Settings → Ownership and at `/api/version`.
 
 ### Docs & help card
 
+- The card has a fourth link, **Learn to do it yourself**, to Hand It to AI,
+  Kingdom Lab's optional paid community. The README, guides, AI instructions and
+  the end of `npm run setup` mention it too. Nothing in the platform depends on it.
 - The admin dashboard card is now **Docs & help**. Its third link points to
   Kingdom Lab's optional paid setup for churches instead of the Kingdom Lab
   community, and the README, docs, agent guides and issue template say the

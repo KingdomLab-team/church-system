@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookOpen, Bug, Wrench, X } from "lucide-react";
+import { BookOpen, Bug, GraduationCap, Wrench, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -7,8 +7,9 @@ import { COMMUNITY_CARD_HIDDEN_KEY, community, isCommunityCardHidden } from "@/c
 
 /**
  * A small, dismissable "Docs & help" card on the admin dashboard: the docs,
- * where to report a bug, and Kingdom Lab's paid setup for churches that would
- * rather not do it themselves. Hiding it writes
+ * where to report a bug, Kingdom Lab's paid setup for churches that would
+ * rather not do it themselves, and its paid community for those who want to
+ * learn. Hiding it writes
  * `community.card_hidden=true` to app_settings (admins only), so it stays
  * hidden for everyone on this install.
  */
@@ -59,6 +60,13 @@ export function CommunityCard({
         "Kingdom Lab can set this platform up for your church for a one-time fee. Optional.",
       href: community.setupUrl,
     },
+    {
+      icon: GraduationCap,
+      label: community.learnName,
+      description:
+        "Hand It to AI is Kingdom Lab's paid community. Learn to use AI in your church, with live calls. Optional.",
+      href: community.learnUrl,
+    },
   ];
 
   return (
@@ -80,7 +88,7 @@ export function CommunityCard({
         This platform is free and community-maintained. Here is where to read, where to report, and
         where to get help setting it up.
       </p>
-      <ul className="mt-4 grid gap-2 sm:grid-cols-3">
+      <ul className="mt-4 grid gap-2 sm:grid-cols-2">
         {rows.map((r) => (
           <li key={r.href}>
             <a

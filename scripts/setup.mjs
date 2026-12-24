@@ -1179,6 +1179,9 @@ function closeOut(state, env) {
   );
   todo.forEach((t, i) => console.log(`  ${i + 1}. ${t}`));
   console.log(`\nEverything else: docs/OWNING_THIS_PLATFORM.md`);
+  console.log(
+    `Learn to run it with help (optional, paid community): https://www.kingdomlab.io/community`,
+  );
 }
 
 // ------------------------------------------------------------------ runner

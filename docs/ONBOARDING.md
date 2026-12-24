@@ -746,3 +746,6 @@ and what you see on the screen. Then:
   is no support desk behind it. Kingdom Lab will set it up for your church
   for a one-time fee, on your own accounts so you still own everything:
   https://www.kingdomlab.io/church-setup
+- **Want to learn it with help?** Hand It to AI is Kingdom Lab's paid community.
+  It has a course on this setup and live calls. Optional:
+  https://www.kingdomlab.io/community
