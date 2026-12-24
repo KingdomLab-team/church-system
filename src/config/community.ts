@@ -18,7 +18,7 @@ export const community = {
   setupName: "Have it set up for you",
   setupUrl: "https://www.kingdomlab.io/church-setup",
   learnName: "Learn to do it yourself",
-  learnUrl: "https://www.skool.com/hand-it-to-ai-4555/about",
+  learnUrl: "https://www.kingdomlab.io/community",
 } as const;
 
 export const COMMUNITY_CARD_HIDDEN_KEY = "community.card_hidden";

@@ -119,6 +119,8 @@ Stripe account; it never passes through anyone else.
    This project is free and community-maintained; there is no support desk.
    If you would rather have it set up for you, Kingdom Lab does that for a
    one-time fee (optional): https://www.kingdomlab.io/church-setup
+   To learn to run it yourself with help, there is a paid community, also
+   optional: https://www.kingdomlab.io/community
 
 ---
 

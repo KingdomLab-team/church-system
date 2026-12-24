@@ -3,6 +3,9 @@ contact_links:
   - name: Have the platform set up for your church
     url: https://www.kingdomlab.io/church-setup
     about: This project is free and community-maintained, with no support desk. Kingdom Lab offers a paid, one-time setup for churches that would rather not do it themselves.
+  - name: Learn to run it yourself, with help
+    url: https://www.kingdomlab.io/community
+    about: Hand It to AI is Kingdom Lab's optional paid community, with a course on this setup and live calls.
   - name: Security problem
     url: https://github.com/KingdomLab-team/church-system/blob/main/SECURITY.md
     about: Please report security issues privately, not as a public issue.

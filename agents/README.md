@@ -23,11 +23,12 @@ plain markdown.
 
 ## Links these docs refer to
 
-| What                                                               | Link                                                    |
-| ------------------------------------------------------------------ | ------------------------------------------------------- |
-| Source and docs                                                    | https://github.com/KingdomLab-team/church-system        |
-| Report a bug                                                       | https://github.com/KingdomLab-team/church-system/issues |
-| Have Kingdom Lab set it up (one-time setup fee)                    | https://www.kingdomlab.io/church-setup |
+| What                                                 | Link                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------- |
+| Source and docs                                      | https://github.com/KingdomLab-team/church-system        |
+| Report a bug                                         | https://github.com/KingdomLab-team/church-system/issues |
+| Have Kingdom Lab set it up (one-time setup fee)      | https://www.kingdomlab.io/church-setup                  |
+| Learn to run it yourself, with help (paid community) | https://www.kingdomlab.io/community                     |
 
-The paid setup is optional. Nothing in the platform depends on it, and there
+The paid setup and the community are optional. Nothing in the platform depends on them, and there
 is no support desk behind the project; it is free and community-maintained.
