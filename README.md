@@ -32,8 +32,13 @@ nobody can switch it off or raise the price.
 > 2 to 3 hours instead of about 30 minutes.
 >
 > **Rather not do it yourself?** [Kingdom Lab](https://www.kingdomlab.io/church-setup) will set the platform
-> up for your church for a one-time fee. It is optional; everything you need
-> to set it up yourself is on this page.
+> up for your church for a one-time fee.
+>
+> **Want to learn to do it yourself, with help?**
+> [Hand It to AI](https://www.skool.com/hand-it-to-ai-4555/about) is Kingdom Lab's paid community on
+> using AI in your church or business. Bring what's stuck to a live call.
+>
+> Both are optional. Everything you need to set it up yourself is on this page.
 
 **How long:** about **30 to 45 minutes** to a live site on a free
 `yourchurch.vercel.app` address, of which about **15 minutes is you**. Your
