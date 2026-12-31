@@ -35,9 +35,9 @@ nobody can switch it off or raise the price.
 > up for your church for a one-time fee.
 >
 > **Want to learn to do it yourself, with help?**
-> [Hand It to AI](https://www.kingdomlab.io/community) is Kingdom Lab's paid community on
-> using AI in your church or business. It has a course on this setup and live calls
-> where you can bring what's stuck.
+> [Hand It to AI](https://www.kingdomlab.io/community) is Kingdom Lab's free community on
+> using AI in your church or business. The course on this setup is free. A paid
+> membership adds live calls where you can bring what's stuck.
 >
 > Both are optional. Everything you need to set it up yourself is on this page.
 
@@ -270,8 +270,8 @@ depends on it.
 https://www.kingdomlab.io/church-setup
 
 If you would rather learn to run it yourself with help, Kingdom Lab also has a
-paid community, Hand It to AI, with a course on this setup and live calls.
-Also optional.
+free community, Hand It to AI, with a free course on this setup. A paid
+membership adds live calls. Also optional.
 https://www.kingdomlab.io/community
 
 ## Contributing, security, license

@@ -1,8 +1,8 @@
 // The project's own links: where the source lives, where to report a bug, and
 // where a church can have Kingdom Lab set the platform up for it (a paid,
 // one-time setup; optional, since everything needed to do it yourself is in
-// the docs), and Kingdom Lab's paid community for people who want to learn to
-// use AI in their church.
+// the docs), and Kingdom Lab's free community for people who want to learn to
+// use AI in their church (free setup course, optional paid membership).
 //
 // This is the ONLY place those links are defined in the app. The "Learn &
 // community" card on the admin dashboard reads them, and a church can hide
