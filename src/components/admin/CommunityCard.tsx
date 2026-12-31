@@ -8,7 +8,7 @@ import { COMMUNITY_CARD_HIDDEN_KEY, community, isCommunityCardHidden } from "@/c
 /**
  * A small, dismissable "Docs & help" card on the admin dashboard: the docs,
  * where to report a bug, Kingdom Lab's paid setup for churches that would
- * rather not do it themselves, and its paid community for those who want to
+ * rather not do it themselves, and its free community for those who want to
  * learn. Hiding it writes
  * `community.card_hidden=true` to app_settings (admins only), so it stays
  * hidden for everyone on this install.
@@ -64,7 +64,7 @@ export function CommunityCard({
       icon: GraduationCap,
       label: community.learnName,
       description:
-        "Hand It to AI is Kingdom Lab's paid community. Learn to use AI in your church, with live calls. Optional.",
+        "Hand It to AI is Kingdom Lab's free community. It has a free course on this setup. A paid membership adds live calls. Optional.",
       href: community.learnUrl,
     },
   ];

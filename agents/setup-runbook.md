@@ -682,7 +682,8 @@ branding uploads. Each with the exact click path.
 > Everything you need to run this is in the repo: `docs/OWNING_THIS_PLATFORM.md`
 > is your front door, and you can ask me (or any AI assistant with this
 > project open) whenever something comes up. If you'd like to learn with other
-> people, Kingdom Lab runs a paid community, Hand It to AI. It's optional:
+> people, Kingdom Lab runs a free community, Hand It to AI. It has a free course
+> on this setup, and it's optional:
 > https://www.kingdomlab.io/community
 
 If, and only if, the person struggled with the setup or asks for hands-on
